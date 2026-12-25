@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LappgNotch contributors
+
+import AppKit
+import LappgCore
+import Observation
+
+/// Nội dung của khung mở rộng.
+enum Panel: Equatable {
+    case dashboard
+    case alert(ClaudeAlert)
+    /// Chỉ có dòng HUD; dùng cho màn hình không có notch vì ở đó không có dạng thu gọn.
+    case hud
+}
+
+@MainActor @Observable
+final class AppModel {
+    private(set) var snapshot = SystemSnapshot()
+    private(set) var cpuHistory: [Double] = []
+    private(set) var gpuHistory: [Double] = []
+    private(set) var memoryHistory: [Double] = []
+    private(set) var focus: FocusStatus = .unavailable
+    private(set) var sessions: [ClaudeSession] = []
+    private(set) var alerts: [ClaudeAlert] = []
+    private(set) var isHookInstalled = false
+    private(set) var hookError: String?
+    private(set) var serverError: String?
+
+    /// Giữ bảng luôn mở, không cần rê chuột.
+    var isPinned = AppModel.preference("isPinned", default: false) {
+        didSet { UserDefaults.standard.set(isPinned, forKey: "isPinned") }
+    }
+    /// Màn hình hiện tại có notch thật (nền đen) hay dùng khung nổi theo giao diện hệ thống.
+    var isOnNotch = true
+    var notchSize = CGSize.zero
+
+    var alwaysShowCompact = AppModel.preference("alwaysShowCompact", default: true) {
+        didSet { UserDefaults.standard.set(alwaysShowCompact, forKey: "alwaysShowCompact") }
+    }
+    var playsSound = AppModel.preference("playsSound", default: true) {
+        didSet { UserDefaults.standard.set(playsSound, forKey: "playsSound") }
+    }
+    var alertsOnTaskCompleted = AppModel.preference("alertsOnTaskCompleted", default: true) {
+        didSet { UserDefaults.standard.set(alertsOnTaskCompleted, forKey: "alertsOnTaskCompleted") }
+    }
+    /// Lượt ngắn hơn số giây này xong thì không thông báo.
+    var minimumTurnSeconds = UserDefaults.standard.integer(forKey: "minimumTurnSeconds") {
+        didSet { UserDefaults.standard.set(minimumTurnSeconds, forKey: "minimumTurnSeconds") }
+    }
+
+    var showsVolumeHUD = AppModel.preference("showsVolumeHUD", default: true) {
+        didSet { UserDefaults.standard.set(showsVolumeHUD, forKey: "showsVolumeHUD") }
+    }
+    var showsBrightnessHUD = AppModel.preference("showsBrightnessHUD", default: true) {
+        didSet { UserDefaults.standard.set(showsBrightnessHUD, forKey: "showsBrightnessHUD") }
+    }
+    var showsPowerHUD = AppModel.preference("showsPowerHUD", default: true) {
+        didSet { UserDefaults.standard.set(showsPowerHUD, forKey: "showsPowerHUD") }
+    }
+
+    /// Chặn phím âm lượng, độ sáng để HUD của macOS không hiện. Mặc định tắt vì cần quyền Accessibility.
+    var replacesSystemHUD = AppModel.preference("replacesSystemHUD", default: false) {
+        didSet {
+            UserDefaults.standard.set(replacesSystemHUD, forKey: "replacesSystemHUD")
+            if replacesSystemHUD { MediaKeyInterceptor.requestPermission() }
+            syncMediaKeys()
+        }
+    }
+    private(set) var isInterceptingKeys = false
+    var hidesInFullScreen = AppModel.preference("hidesInFullScreen", default: false) {
+        didSet { UserDefaults.standard.set(hidesInFullScreen, forKey: "hidesInFullScreen") }
+    }
+    var showsMusic = AppModel.preference("showsMusic", default: true) {
+        didSet { UserDefaults.standard.set(showsMusic, forKey: "showsMusic") }
+    }
+    var usesShelf = AppModel.preference("usesShelf", default: true) {
+        didSet { UserDefaults.standard.set(usesShelf, forKey: "usesShelf") }
+    }
+
+    let music = MusicMonitor()
+    private(set) var shelf = Shelf(
+        bookmarks: UserDefaults.standard.array(forKey: "shelfBookmarks") as? [Data] ?? []
+    )
+    /// Đang kéo tệp gần notch.
+    var isDraggingFile = false
+
+    private(set) var hud: HUDEvent?
+    /// NotchController giữ nguyên giá trị này khi khung đang đóng, để nội dung không đổi giữa chừng.
+    var panel = Panel.dashboard
+
+    var currentAlert: ClaudeAlert? { alerts.first }
+
+    private var store = ClaudeSessionStore()
+    private let sampler = SystemSampler()
+    private let installer = HookInstaller()
+    private var server: HookServer?
+    private var sampling: Task<Void, Never>?
+    private var hudMonitor: HUDMonitor?
+    private var hudTimer: Task<Void, Never>?
+    private let mediaKeys = MediaKeyInterceptor()
+
+    private static func preference(_ key: String, default value: Bool) -> Bool {
+        UserDefaults.standard.object(forKey: key) == nil ? value : UserDefaults.standard.bool(forKey: key)
+    }
+
+    func start() {
+        refreshHookStatus()
+        if installer.needsUpdate { setHookInstalled(true) }
+        do {
+            server = try HookServer(path: HookInstaller.defaultSocketPath) { [weak self] event in
+                // DispatchQueue.main giữ đúng thứ tự sự kiện; Task riêng lẻ thì không đảm bảo.
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.receive(event) } }
+            }
+        } catch {
+            serverError = "Không mở được kênh nhận thông báo: \(error)"
+        }
+
+        hudMonitor = HUDMonitor { [weak self] event in self?.show(event) }
+        mediaKeys.monitor = hudMonitor
+        syncMediaKeys()
+        music.start()
+
+        sampling = Task { [weak self, sampler] in
+            while !Task.isCancelled {
+                let snapshot = await sampler.sample()
+                let focus = await Task.detached { FocusReader().read() }.value
+                guard let self else { return }
+                apply(snapshot, focus: focus)
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    func stop() {
+        sampling?.cancel()
+        server?.stop()
+        mediaKeys.stop()
+    }
+
+    private func apply(_ new: SystemSnapshot, focus newFocus: FocusStatus) {
+        snapshot = new
+        if let cpu = new.cpu { cpuHistory = (cpuHistory + [cpu]).suffix(HistoryBars.capacity) }
+        if let gpu = new.gpu { gpuHistory = (gpuHistory + [gpu]).suffix(HistoryBars.capacity) }
+        if let memory = new.memory { memoryHistory = (memoryHistory + [memory.fraction]).suffix(HistoryBars.capacity) }
+        if focus != newFocus { focus = newFocus }
+        store.prune()
+        updateSessions()
+        syncMediaKeys() // quyền có thể vừa được cấp hoặc thu hồi
+    }
+
+    private func syncMediaKeys() {
+        let active = mediaKeys.sync(enabled: replacesSystemHUD)
+        if active != isInterceptingKeys { isInterceptingKeys = active }
+    }
+
+    // MARK: Khay tệp
+
+    func addToShelf(_ urls: [URL]) { shelf.add(urls); saveShelf() }
+    func removeFromShelf(_ id: Shelf.Item.ID) { shelf.remove(id); saveShelf() }
+    func clearShelf() { shelf.removeAll(); saveShelf() }
+
+    private func saveShelf() { UserDefaults.standard.set(shelf.bookmarks, forKey: "shelfBookmarks") }
+
+    // MARK: HUD
+
+    private func show(_ event: HUDEvent) {
+        let (isEnabled, seconds) = switch event {
+        case .volume: (showsVolumeHUD, 1.5)
+        case .brightness: (showsBrightnessHUD, 1.5)
+        case .pluggedIn, .unplugged: (showsPowerHUD, 3.0)
+        case .lowBattery: (showsPowerHUD, 6.0)
+        }
+        guard isEnabled else { return }
+        hud = event
+        hudTimer?.cancel()
+        hudTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            self?.hud = nil
+        }
+    }
+
+    // MARK: Claude
+
+    private func receive(_ event: ClaudeEvent) {
+        let alert = store.handle(event)
+        updateSessions()
+        // Người dùng đã trả lời ở phiên đó rồi: lời nhắc cũ hết ý nghĩa.
+        let waiting = Set(sessions.filter(\.isWaiting).map(\.id))
+        alerts.removeAll { $0.kind == .needsInput && !waiting.contains($0.sessionID) }
+        if let alert, shouldPresent(alert) { enqueue(alert) }
+    }
+
+    private func updateSessions() {
+        let latest = store.sessions
+        if latest != sessions { sessions = latest }
+    }
+
+    private func shouldPresent(_ alert: ClaudeAlert) -> Bool {
+        switch alert.kind {
+        case .taskCompleted: alertsOnTaskCompleted
+        case .done: (alert.turnDuration ?? .infinity) >= Double(minimumTurnSeconds)
+        case .needsInput, .failed, .info: true
+        }
+    }
+
+    private func enqueue(_ alert: ClaudeAlert) {
+        // Mỗi phiên chỉ giữ một thông báo cho mỗi loại, nhờ vậy hàng đợi không dồn lại.
+        alerts.removeAll { $0.sessionID == alert.sessionID && $0.kind == alert.kind }
+        if alert.kind == .needsInput {
+            alerts.insert(alert, at: 0)
+        } else {
+            alerts.append(alert)
+        }
+        playSound(for: alert.kind)
+    }
+
+    private func playSound(for kind: ClaudeAlert.Kind) {
+        if case .on = focus { return }
+        guard playsSound else { return }
+        let name: String? = switch kind {
+        case .needsInput: "Ping"
+        case .done: "Glass"
+        case .failed: "Basso"
+        case .taskCompleted, .info: nil
+        }
+        if let name { NSSound(named: name)?.play() }
+    }
+
+    /// Quay lại nơi phiên đang chạy. Trả về false khi không biết phiên ở đâu.
+    @discardableResult
+    func open(_ session: ClaudeSession?) -> Bool {
+        switch session?.origin {
+        case let origin? where origin.conversationURL != nil:
+            return NSWorkspace.shared.open(origin.conversationURL!)
+        case let .app(bundleID)?:
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return false }
+            NSWorkspace.shared.openApplication(at: app, configuration: .init())
+            return true
+        default:
+            return false
+        }
+    }
+
+    func dismiss(_ id: ClaudeAlert.ID) { alerts.removeAll { $0.id == id } }
+
+    func sendTestAlert() {
+        enqueue(ClaudeAlert(
+            kind: .done, sessionID: "test", project: "LappgNotch",
+            title: "Claude đã xong", message: "Đây là thông báo thử", turnDuration: 83
+        ))
+    }
+
+    // MARK: Hook
+
+    func refreshHookStatus() { isHookInstalled = installer.isInstalled }
+
+    func setHookInstalled(_ install: Bool) {
+        do {
+            hookError = nil
+            if install { try installer.install() } else { try installer.uninstall() }
+        } catch {
+            hookError = error.localizedDescription
+        }
+        refreshHookStatus()
+    }
+}

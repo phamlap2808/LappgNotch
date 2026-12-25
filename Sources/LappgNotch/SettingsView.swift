@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LappgNotch contributors
+
+import AppKit
+import LappgCore
+import ServiceManagement
+import SwiftUI
+
+struct SettingsView: View {
+    @Bindable var model: AppModel
+    @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String?
+
+    var body: some View {
+        Form {
+            Section("Claude Code") {
+                LabeledContent(model.isHookInstalled ? "Đã kết nối" : "Chưa kết nối") {
+                    Button(model.isHookInstalled ? "Ngắt kết nối" : "Kết nối") {
+                        model.setHookInstalled(!model.isHookInstalled)
+                    }
+                }
+                Text("App thêm hook vào ~/.claude/settings.json, giữ nguyên hook sẵn có và sao lưu tệp trước khi sửa. Dữ liệu chỉ đi qua socket nội bộ trên máy.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let error = model.hookError ?? model.serverError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+                Toggle("Báo khi xong từng task", isOn: $model.alertsOnTaskCompleted)
+                Picker("Báo khi Claude xong lượt", selection: $model.minimumTurnSeconds) {
+                    Text("Luôn báo").tag(0)
+                    Text("Lượt từ 10 giây").tag(10)
+                    Text("Lượt từ 30 giây").tag(30)
+                    Text("Lượt từ 1 phút").tag(60)
+                }
+                Toggle("Phát âm báo (tự tắt khi Focus bật)", isOn: $model.playsSound)
+                Button("Gửi thông báo thử") { model.sendTestAlert() }
+            }
+
+            Section("HUD ở notch") {
+                Toggle("Âm lượng", isOn: $model.showsVolumeHUD)
+                Toggle("Độ sáng", isOn: $model.showsBrightnessHUD)
+                Toggle("Cắm, rút sạc và pin yếu", isOn: $model.showsPowerHUD)
+                Toggle("Thay HUD của macOS", isOn: $model.replacesSystemHUD)
+                if model.replacesSystemHUD, !model.isInterceptingKeys {
+                    LabeledContent("Cần quyền Accessibility") {
+                        Button("Mở Cài đặt hệ thống") { MediaKeyInterceptor.openPermissionSettings() }
+                    }
+                }
+                Text(model.isInterceptingKeys
+                    ? "App đang tự xử lý phím âm lượng và độ sáng."
+                    : "Khi tắt, HUD của macOS vẫn hiện song song.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("Bảng ở notch") {
+                Toggle("Khay tệp (kéo tệp vào notch)", isOn: $model.usesShelf)
+                Toggle("Điều khiển nhạc (Music, Spotify)", isOn: $model.showsMusic)
+            }
+
+            Section("Focus") {
+                switch model.focus {
+                case .off: Text("Đọc được. Focus đang tắt.")
+                case let .on(name, _): Text("Đọc được. Đang bật: \(name)")
+                case .needsPermission:
+                    LabeledContent("Cần quyền Full Disk Access") {
+                        Button("Mở Cài đặt hệ thống") {
+                            NSWorkspace.shared.open(
+                                URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
+                            )
+                        }
+                    }
+                    Text("macOS chỉ cho đọc tên Focus khi có quyền này. Quyền khá rộng; các số liệu khác không cần đến nó. Cấp xong hãy mở lại app.")
+                        .font(.caption).foregroundStyle(.secondary)
+                case .unavailable: Text("Không đọc được trạng thái Focus trên phiên bản macOS này.")
+                }
+            }
+
+            Section("Chung") {
+                Toggle("Luôn hiện ở notch", isOn: $model.alwaysShowCompact)
+                Toggle("Ẩn khi có app toàn màn hình", isOn: $model.hidesInFullScreen)
+                Toggle("Mở cùng macOS", isOn: $launchesAtLogin)
+                    .onChange(of: launchesAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
+                if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
+            }
+
+            Section {
+                Text("LappgNotch là phần mềm tự do theo GNU GPL v3 trở lên, không kèm bảo hành. Dùng DynamicNotchKit của Kai Azim (MIT).")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460, height: 620)
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
+        guard enabled != (SMAppService.mainApp.status == .enabled) else { return }
+        do {
+            loginError = nil
+            if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            loginError = error.localizedDescription
+            launchesAtLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+}
