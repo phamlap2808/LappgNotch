@@ -1,6 +1,6 @@
 # LappgNotch
 
-App macOS hiển thị CPU, GPU, RAM, mạng, pin, Focus và thông báo từ Claude Code ngay tại notch.
+App macOS hiển thị CPU, GPU, RAM, mạng, pin, Focus và thông báo từ Claude Code, Hermes Agent ngay tại notch.
 Giao diện notch dùng [DynamicNotchKit](https://github.com/MrKai77/DynamicNotchKit).
 
 Yêu cầu: macOS 14 trở lên, Xcode có Swift 6. Trên máy không có notch, bảng và thông báo hiện dạng khung nổi (chưa thử trên máy thật).
@@ -20,9 +20,9 @@ Script ký bằng chứng chỉ Apple Development nếu có, nếu không thì k
 
 ## Sử dụng
 
-- Bình thường notch hiện ba vạch CPU, GPU, RAM và phần trăm CPU ở bên trái; bên phải là trạng thái Claude, hoặc pin khi không có phiên nào.
-- Rê chuột vào notch để mở bảng đầy đủ: mạng, Focus và pin nằm hai bên notch, dưới là phiên Claude và lịch sử CPU, GPU, RAM. Muốn bảng luôn mở, chọn **Mở bảng theo dõi** ở thanh menu.
-- Bấm vào thông báo hoặc phiên Claude để quay lại đúng cuộc trò chuyện trong app Claude. Phiên chạy trong terminal hay trình soạn thảo thì app đó được đưa ra trước, chưa chọn đúng tab.
+- Bình thường notch hiện ba vạch CPU, GPU, RAM và phần trăm CPU ở bên trái; bên phải là trạng thái Claude hoặc Hermes, hoặc pin khi không có phiên nào.
+- Rê chuột vào notch để mở bảng đầy đủ: mạng, Focus và pin nằm hai bên notch, dưới là các phiên Claude, Hermes và lịch sử CPU, GPU, RAM. Muốn bảng luôn mở, chọn **Mở bảng theo dõi** ở thanh menu.
+- Bấm vào thông báo hoặc phiên để quay lại đúng cuộc trò chuyện trong app Claude hoặc Hermes. Phiên chạy trong terminal hay trình soạn thảo thì app đó được đưa ra trước, chưa chọn đúng tab.
 - Rê chuột lên thông báo để giữ nó lại; bấm dấu × để đóng mà không mở.
 
 ## HUD
@@ -56,6 +56,19 @@ Hook chuyển JSON qua Unix socket `~/Library/Application Support/LappgNotch/hoo
 
 Phiên Claude Code chạy trên cloud hoặc máy khác không gọi hook trên máy này nên sẽ không hiện.
 
+## Thông báo từ Hermes Agent
+
+Mở **Cài đặt…** → **Hermes Agent** → **Kết nối**. App chép một plugin nhỏ vào `~/.hermes/plugins/lappgnotch` rồi chạy `hermes plugins enable lappgnotch`, nên chính Hermes sửa `config.yaml`. **Ngắt kết nối** chạy `hermes plugins remove lappgnotch`.
+
+| Thông báo | Hook của Hermes |
+| --- | --- |
+| Hermes cần cấp quyền, có câu hỏi hoặc cần mật khẩu | `on_human_input_request`, `on_session_prompt` |
+| Hermes đã xong, kèm thời gian và câu trả lời rút gọn | `post_llm_call`, `on_session_end` |
+| Xong task 2/5 | `post_tool_call` của công cụ `todo_list` |
+| Hermes dừng vì lỗi | `on_session_end` |
+
+Plugin chỉ quan sát, dùng chung socket với hook Claude và bỏ qua mọi lỗi, nên app không chạy thì Hermes vẫn bình thường. Subagent không hiện thành phiên riêng. Chỉ hỗ trợ profile mặc định ở `~/.hermes`. Đã thử với Hermes Agent 1.0.8.
+
 ## Quyền cho Focus
 
 macOS không có API công khai cho biết tên Focus. App đọc `~/Library/DoNotDisturb/DB`, và macOS đòi **Full Disk Access** cho việc này. Đây là quyền rộng và không bắt buộc: không cấp thì biểu tượng Focus kèm dấu "?", mọi phần khác vẫn chạy.
@@ -76,6 +89,12 @@ Cập nhật mỗi 2 giây.
 
 ```bash
 swift test
+```
+
+Thử cài/gỡ plugin với Hermes thật trong thư mục tạm:
+
+```bash
+LAPPG_HERMES_HOME=/tmp/hermes-thu swift test --filter HermesInstallTests
 ```
 
 `Sources/LappgCore` chứa phần đo và xử lý sự kiện, `Sources/LappgNotch` chứa giao diện.

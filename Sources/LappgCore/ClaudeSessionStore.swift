@@ -7,7 +7,7 @@ public struct ClaudeSession: Identifiable, Equatable, Sendable {
     public enum State: Equatable, Sendable {
         case idle
         case working
-        /// Claude dừng lại chờ người dùng; `tool` là công cụ đang xin quyền (nếu biết).
+        /// Trợ lý dừng lại chờ người dùng; `tool` là công cụ đang xin quyền (nếu biết).
         case waiting(tool: String?)
         case done(backgroundTasks: Int)
         case failed
@@ -19,6 +19,7 @@ public struct ClaudeSession: Identifiable, Equatable, Sendable {
     }
 
     public let id: String
+    public let agent: Agent
     public var project: String
     public var title: String?
     public var state: State
@@ -37,23 +38,29 @@ public struct ClaudeAlert: Identifiable, Equatable, Sendable {
 
     public let id: UUID
     public var kind: Kind
+    public var agent: Agent
     public var sessionID: String
     public var project: String
     public var title: String
     public var message: String
     /// Thời gian của lượt vừa xong; chỉ có với `.done`.
     public var turnDuration: TimeInterval?
+    /// Giữ riêng ở đây vì phiên có thể đã đóng khi người dùng bấm vào thông báo.
+    public var origin: SessionOrigin?
 
     public init(
-        kind: Kind, sessionID: String, project: String, title: String, message: String, turnDuration: TimeInterval? = nil
+        kind: Kind, agent: Agent = .claude, sessionID: String, project: String, title: String, message: String,
+        turnDuration: TimeInterval? = nil, origin: SessionOrigin? = nil
     ) {
         id = UUID()
         self.kind = kind
+        self.agent = agent
         self.sessionID = sessionID
         self.project = project
         self.title = title
         self.message = message
         self.turnDuration = turnDuration
+        self.origin = origin
     }
 }
 
@@ -91,7 +98,7 @@ public struct ClaudeSessionStore: Sendable {
         }
 
         var session = byID[event.sessionID] ?? ClaudeSession(
-            id: event.sessionID, project: "Claude", state: .idle, updatedAt: now
+            id: event.sessionID, agent: event.agent, project: event.agent.name, state: .idle, updatedAt: now
         )
         // Subagent có thể chạy trong worktree riêng: tên dự án lấy theo phiên chính.
         if event.agentID == nil, let cwd = event.cwd, !cwd.isEmpty {
@@ -100,12 +107,13 @@ public struct ClaudeSessionStore: Sendable {
         if let origin = event.origin { session.origin = origin }
         if let title = event.sessionTitle, !title.isEmpty { session.title = title }
         session.updatedAt = now
+        let name = session.agent.name
         defer { byID[event.sessionID] = session }
 
         func alert(_ kind: ClaudeAlert.Kind, _ title: String, _ message: String, duration: TimeInterval? = nil) -> ClaudeAlert {
             ClaudeAlert(
-                kind: kind, sessionID: session.id, project: session.project,
-                title: title, message: message, turnDuration: duration
+                kind: kind, agent: session.agent, sessionID: session.id, project: session.project,
+                title: title, message: message, turnDuration: duration, origin: session.origin
             )
         }
 
@@ -135,9 +143,13 @@ public struct ClaudeSessionStore: Sendable {
             let tool = event.toolName
             session.state = .waiting(tool: tool)
             return switch tool {
-            case "AskUserQuestion": alert(.needsInput, "Claude có câu hỏi", "Mở phiên để trả lời")
+            case "AskUserQuestion", "clarify", "elicitation": alert(.needsInput, "\(name) có câu hỏi", "Mở phiên để trả lời")
             case "ExitPlanMode": alert(.needsInput, "Kế hoạch chờ duyệt", "Mở phiên để xem kế hoạch")
-            default: alert(.needsInput, "Claude cần cấp quyền", "Công cụ: \(tool ?? "không rõ")")
+            // Hermes gửi loại yêu cầu thay cho tên công cụ, kèm lệnh cần duyệt (đã che bí mật).
+            case "approval": alert(.needsInput, "\(name) cần cấp quyền", event.message.map(Self.summary) ?? "")
+            case "sudo", "secret", "vault.unlock_prompt", "vault.code", "vault.save_login":
+                alert(.needsInput, "\(name) cần bạn nhập thông tin", "Mở phiên để trả lời")
+            default: alert(.needsInput, "\(name) cần cấp quyền", "Công cụ: \(tool ?? "không rõ")")
             }
 
         case "Notification":
@@ -157,6 +169,15 @@ public struct ClaudeSessionStore: Sendable {
             guard !wasDone else { return nil }
             return alert(.taskCompleted, "Xong task \(session.completedTaskCount)/\(session.tasks.count)", Self.summary(subject))
 
+        case "TaskList":
+            let previous = session.tasks
+            session.tasks = Dictionary((event.tasks ?? []).map { ($0.id, .init(subject: $0.subject, isDone: $0.done)) }) { $1 }
+            // Nhiều task xong cùng lúc chỉ cần một thông báo.
+            guard let finished = event.tasks?.last(where: { $0.done && previous[$0.id]?.isDone == false }) else { return nil }
+            return alert(
+                .taskCompleted, "Xong task \(session.completedTaskCount)/\(session.tasks.count)", Self.summary(finished.subject)
+            )
+
         case "Stop":
             let finished = ["completed", "failed", "killed", "stopped", "cancelled"]
             let running = (event.backgroundTasks ?? []).count { !finished.contains($0.status ?? "running") }
@@ -164,7 +185,7 @@ public struct ClaudeSessionStore: Sendable {
             session.state = .done(backgroundTasks: running)
             session.turnStartedAt = nil
             session.detail = event.lastAssistantMessage.map(Self.summary) ?? session.detail
-            let title = running > 0 ? "Xong lượt, còn \(running) tác vụ nền" : "Claude đã xong"
+            let title = running > 0 ? "Xong lượt, còn \(running) tác vụ nền" : "\(name) đã xong"
             return alert(.done, title, session.detail ?? "", duration: duration)
 
         case "StopFailure":
@@ -172,7 +193,7 @@ public struct ClaudeSessionStore: Sendable {
             session.turnStartedAt = nil
             let reason = Self.failureText(event.error)
             session.detail = reason
-            return alert(.failed, "Claude dừng vì lỗi", reason)
+            return alert(.failed, "\(name) dừng vì lỗi", reason)
 
         case "Interrupt":
             session.state = .idle
@@ -196,7 +217,7 @@ public struct ClaudeSessionStore: Sendable {
             // PermissionRequest đã báo trước đó thì không báo lại.
             guard !session.isWaiting else { return nil }
             session.state = .waiting(tool: nil)
-            return alert(.needsInput, "Claude đang chờ bạn", message, nil)
+            return alert(.needsInput, "\(session.agent.name) đang chờ bạn", message, nil)
         case "elicitation_complete", "elicitation_response":
             if session.isWaiting { session.state = .working }
             return nil
@@ -222,11 +243,15 @@ public struct ClaudeSessionStore: Sendable {
 
     private static func failureText(_ error: String?) -> String {
         switch error {
-        case "rate_limit": "Đã chạm giới hạn sử dụng"
-        case "authentication_failed", "oauth_org_not_allowed": "Lỗi đăng nhập"
-        case "billing_error", "account_on_hold": "Lỗi thanh toán hoặc tài khoản"
-        case "server_error": "Máy chủ gặp lỗi"
+        case "rate_limit", "upstream_rate_limit": "Đã chạm giới hạn sử dụng"
+        case "authentication_failed", "oauth_org_not_allowed", "auth", "auth_permanent": "Lỗi đăng nhập"
+        case "billing_error", "billing", "account_on_hold": "Lỗi thanh toán hoặc tài khoản"
+        case "server_error", "overloaded": "Máy chủ gặp lỗi"
         case "max_output_tokens": "Vượt giới hạn độ dài trả lời"
+        case "timeout": "Máy chủ không phản hồi"
+        case "context_overflow", "payload_too_large": "Ngữ cảnh quá dài"
+        case "model_not_found": "Không tìm thấy model"
+        case "unknown": "Không rõ nguyên nhân"
         case let other?: "Lỗi: \(other)"
         case nil: "Không rõ nguyên nhân"
         }

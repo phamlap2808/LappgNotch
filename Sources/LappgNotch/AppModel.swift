@@ -24,6 +24,10 @@ final class AppModel {
     private(set) var alerts: [ClaudeAlert] = []
     private(set) var isHookInstalled = false
     private(set) var hookError: String?
+    private(set) var hasHermes = false
+    private(set) var isHermesConnected = false
+    private(set) var isChangingHermes = false
+    private(set) var hermesError: String?
     private(set) var serverError: String?
 
     /// Giữ bảng luôn mở, không cần rê chuột.
@@ -93,6 +97,7 @@ final class AppModel {
     private var store = ClaudeSessionStore()
     private let sampler = SystemSampler()
     private let installer = HookInstaller()
+    private let hermes = HermesInstaller()
     private var server: HookServer?
     private var sampling: Task<Void, Never>?
     private var hudMonitor: HUDMonitor?
@@ -106,6 +111,7 @@ final class AppModel {
     func start() {
         refreshHookStatus()
         if installer.needsUpdate { setHookInstalled(true) }
+        if hermes.needsUpdate { try? hermes.writeFiles() } // có hiệu lực từ lần Hermes khởi động sau
         do {
             server = try HookServer(path: HookInstaller.defaultSocketPath) { [weak self] event in
                 // DispatchQueue.main giữ đúng thứ tự sự kiện; Task riêng lẻ thì không đảm bảo.
@@ -180,7 +186,7 @@ final class AppModel {
         }
     }
 
-    // MARK: Claude
+    // MARK: Phiên Claude và Hermes
 
     private func receive(_ event: ClaudeEvent) {
         let alert = store.handle(event)
@@ -229,8 +235,8 @@ final class AppModel {
 
     /// Quay lại nơi phiên đang chạy. Trả về false khi không biết phiên ở đâu.
     @discardableResult
-    func open(_ session: ClaudeSession?) -> Bool {
-        switch session?.origin {
+    func open(_ origin: SessionOrigin?) -> Bool {
+        switch origin {
         case let origin? where origin.conversationURL != nil:
             return NSWorkspace.shared.open(origin.conversationURL!)
         case let .app(bundleID)?:
@@ -253,7 +259,24 @@ final class AppModel {
 
     // MARK: Hook
 
-    func refreshHookStatus() { isHookInstalled = installer.isInstalled }
+    func refreshHookStatus() {
+        isHookInstalled = installer.isInstalled
+        hasHermes = hermes.isAvailable
+        isHermesConnected = hermes.isInstalled
+    }
+
+    /// Lệnh `hermes` chạy vài giây nên phải ở ngoài main thread.
+    func setHermesConnected(_ connect: Bool) {
+        guard !isChangingHermes else { return }
+        isChangingHermes = true
+        hermesError = nil
+        Task { [hermes] in
+            let result = await Task.detached { Result { try connect ? hermes.install() : hermes.uninstall() } }.value
+            if case let .failure(error) = result { hermesError = error.localizedDescription }
+            isChangingHermes = false
+            refreshHookStatus()
+        }
+    }
 
     func setHookInstalled(_ install: Bool) {
         do {

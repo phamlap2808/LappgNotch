@@ -103,14 +103,17 @@ struct MiniMeters: View {
     }
 }
 
-/// Biểu tượng trạng thái Claude.
+/// Biểu tượng trạng thái phiên.
 struct StateGlyph: View {
     let state: ClaudeSession.State
+    let agent: Agent
     let size: CGFloat
 
     /// Đổi ký tự vài lần mỗi giây thay vì chạy hoạt ảnh liên tục: hoạt ảnh trong cửa sổ có
-    /// mặt nạ và bóng đổ buộc vẽ lại cả khung, tốn CPU suốt lúc Claude làm việc.
-    private static let frames = ["·", "✢", "✳", "✻", "✽", "✻", "✳", "✢"]
+    /// mặt nạ và bóng đổ buộc vẽ lại cả khung, tốn CPU suốt lúc trợ lý làm việc.
+    private var frames: [String] {
+        agent == .claude ? ["·", "✢", "✳", "✻", "✽", "✻", "✳", "✢"] : ["◐", "◓", "◑", "◒"]
+    }
 
     var body: some View {
         Group {
@@ -118,16 +121,16 @@ struct StateGlyph: View {
             case .working:
                 TimelineView(.periodic(from: .now, by: 0.3)) { timeline in
                     let tick = Int(timeline.date.timeIntervalSinceReferenceDate / 0.3)
-                    Text(Self.frames[tick % Self.frames.count]).font(.system(size: size * 1.25, weight: .bold))
+                    Text(frames[tick % frames.count]).font(.system(size: size * 1.25, weight: .bold))
                 }
             case .idle:
-                Text("✻").font(.system(size: size * 1.25, weight: .bold))
+                Text(agent == .claude ? "✻" : "●").font(.system(size: size * 1.25, weight: .bold))
             case .waiting: symbol("hand.raised.fill")
             case .done: symbol("checkmark")
             case .failed: symbol("exclamationmark.triangle.fill")
             }
         }
-        .foregroundStyle(state.color)
+        .foregroundStyle(state.color(for: agent))
         .frame(width: size * 1.4, height: size * 1.4)
     }
 

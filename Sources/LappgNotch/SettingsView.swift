@@ -24,8 +24,30 @@ struct SettingsView: View {
                 if let error = model.hookError ?? model.serverError {
                     Text(error).font(.caption).foregroundStyle(.red)
                 }
+            }
+
+            Section("Hermes Agent") {
+                if model.hasHermes {
+                    LabeledContent(model.isHermesConnected ? "Đã kết nối" : "Chưa kết nối") {
+                        if model.isChangingHermes { ProgressView().controlSize(.small) }
+                        Button(model.isHermesConnected ? "Ngắt kết nối" : "Kết nối") {
+                            model.setHermesConnected(!model.isHermesConnected)
+                        }
+                        .disabled(model.isChangingHermes)
+                    }
+                    Text("App thêm plugin vào ~/.hermes/plugins/lappgnotch rồi nhờ lệnh hermes bật nó. Nếu phiên đang mở chưa báo, hãy khởi động lại Hermes.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Không tìm thấy Hermes Agent trên máy này.").foregroundStyle(.secondary)
+                }
+                if let error = model.hermesError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+            }
+
+            Section("Thông báo từ trợ lý") {
                 Toggle("Báo khi xong từng task", isOn: $model.alertsOnTaskCompleted)
-                Picker("Báo khi Claude xong lượt", selection: $model.minimumTurnSeconds) {
+                Picker("Báo khi xong lượt", selection: $model.minimumTurnSeconds) {
                     Text("Luôn báo").tag(0)
                     Text("Lượt từ 10 giây").tag(10)
                     Text("Lượt từ 30 giây").tag(30)

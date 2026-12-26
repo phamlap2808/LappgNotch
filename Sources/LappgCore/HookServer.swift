@@ -4,7 +4,7 @@
 import Darwin
 import Foundation
 
-/// Nhận JSON từ hook của Claude Code qua Unix socket chỉ người dùng hiện tại truy cập được.
+/// Nhận JSON từ hook Claude Code và plugin Hermes qua Unix socket chỉ người dùng hiện tại truy cập được.
 /// Không mở cổng mạng nào.
 public final class HookServer: Sendable {
     public enum ServerError: Error { case pathTooLong, system(call: String, code: Int32) }

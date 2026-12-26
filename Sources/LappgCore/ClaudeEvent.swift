@@ -3,13 +3,29 @@
 
 import Foundation
 
+/// Trợ lý gửi sự kiện.
+public enum Agent: String, Decodable, Sendable {
+    case claude, hermes
+
+    public var name: String { self == .claude ? "Claude" : "Hermes" }
+}
+
 /// JSON mà Claude Code đưa vào stdin của hook. Chỉ giải mã những trường app dùng tới.
+/// Plugin Hermes (HermesPlugin) gửi cùng dạng này.
 public struct ClaudeEvent: Decodable, Sendable {
     public struct BackgroundTask: Decodable, Sendable {
         public var status: String?
     }
 
+    /// Danh sách task đầy đủ, Hermes gửi lại mỗi lần danh sách đổi.
+    public struct TaskItem: Decodable, Sendable {
+        public var id: String
+        public var subject: String
+        public var done: Bool
+    }
+
     public var name: String
+    public var agent: Agent
     public var sessionID: String
     public var cwd: String?
     public var agentID: String?
@@ -23,11 +39,13 @@ public struct ClaudeEvent: Decodable, Sendable {
     public var taskID: String?
     public var taskSubject: String?
     public var backgroundTasks: [BackgroundTask]?
+    public var tasks: [TaskItem]?
     /// Không nằm trong JSON của Claude Code; HookServer điền từ dòng đầu của lệnh hook.
     public var origin: SessionOrigin?
 
     enum CodingKeys: String, CodingKey {
         case name = "hook_event_name"
+        case agent
         case sessionID = "session_id"
         case cwd
         case agentID = "agent_id"
@@ -41,6 +59,7 @@ public struct ClaudeEvent: Decodable, Sendable {
         case taskID = "task_id"
         case taskSubject = "task_subject"
         case backgroundTasks = "background_tasks"
+        case tasks
     }
 
     public init(from decoder: any Decoder) throws {
@@ -49,6 +68,7 @@ public struct ClaudeEvent: Decodable, Sendable {
         sessionID = try c.decode(String.self, forKey: .sessionID)
         // Trường phụ sai kiểu (phiên bản Claude Code khác) không được làm mất cả sự kiện.
         func text(_ key: CodingKeys) -> String? { try? c.decodeIfPresent(String.self, forKey: key) }
+        agent = (try? c.decodeIfPresent(Agent.self, forKey: .agent)) ?? .claude
         cwd = text(.cwd)
         agentID = text(.agentID)
         sessionTitle = text(.sessionTitle)
@@ -61,5 +81,6 @@ public struct ClaudeEvent: Decodable, Sendable {
         taskID = text(.taskID)
         taskSubject = text(.taskSubject)
         backgroundTasks = try? c.decodeIfPresent([BackgroundTask].self, forKey: .backgroundTasks)
+        tasks = try? c.decodeIfPresent([TaskItem].self, forKey: .tasks)
     }
 }

@@ -23,7 +23,7 @@ struct ExpandedView: View {
             case let .alert(alert):
                 let session = model.sessions.first { $0.id == alert.sessionID }
                 AlertView(alert: alert, session: session) {
-                    model.open(session)
+                    model.open(alert.origin)
                     model.dismiss(alert.id)
                 } dismiss: {
                     model.dismiss(alert.id)
@@ -167,6 +167,15 @@ private struct ClaudeSection: View {
     let model: AppModel
     let limit: Int
 
+    private var idleText: String {
+        switch (model.isHookInstalled, model.isHermesConnected) {
+        case (true, true): "Claude và Hermes đang rảnh"
+        case (true, false): "Claude đang rảnh"
+        case (false, true): "Hermes đang rảnh"
+        case (false, false): "Chưa kết nối Claude Code hay Hermes. Mở Cài đặt từ thanh menu."
+        }
+    }
+
     var body: some View {
         if let first = model.sessions.first {
             VStack(spacing: 10) {
@@ -181,8 +190,8 @@ private struct ClaudeSection: View {
             }
         } else {
             HStack(spacing: 10) {
-                StateGlyph(state: .idle, size: 14)
-                Text(model.isHookInstalled ? "Claude đang rảnh" : "Chưa kết nối Claude Code. Mở Cài đặt từ thanh menu.")
+                StateGlyph(state: .idle, agent: model.isHookInstalled || !model.isHermesConnected ? .claude : .hermes, size: 14)
+                Text(idleText)
                     .font(.system(size: 13, weight: .medium))
                 Spacer()
             }
@@ -204,7 +213,7 @@ private struct OpenSessionButton<Content: View>: View {
         if session.origin == nil {
             content // phiên có từ trước khi hook được cập nhật: chưa biết mở ở đâu
         } else {
-            Button { model.open(session) } label: { content.contentShape(.rect) }
+            Button { model.open(session.origin) } label: { content.contentShape(.rect) }
                 .buttonStyle(.plain)
                 .brightness(isHovering ? 0.08 : 0)
                 .onHover { isHovering = $0 }
@@ -218,12 +227,13 @@ private struct SessionCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            StateGlyph(state: session.state, size: 18)
+            StateGlyph(state: session.state, agent: session.agent, size: 18)
                 .frame(width: 38, height: 38)
-                .background(session.state.color.opacity(0.2), in: .circle)
+                .background(session.color.opacity(0.2), in: .circle)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(session.project).font(.system(size: 15, weight: .semibold))
+                    AgentBadge(agent: session.agent)
                     if let title = session.title {
                         Text(title).font(.system(size: 12)).foregroundStyle(.secondary)
                     }
@@ -236,7 +246,7 @@ private struct SessionCard: View {
                 }
                 if !session.tasks.isEmpty {
                     HStack(spacing: 8) {
-                        TaskBar(done: session.completedTaskCount, total: session.tasks.count, color: session.state.color)
+                        TaskBar(done: session.completedTaskCount, total: session.tasks.count, color: session.color)
                         Text("\(session.completedTaskCount)/\(session.tasks.count)")
                             .font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -247,9 +257,25 @@ private struct SessionCard: View {
             .frame(minHeight: 38)
         }
         .padding(14)
-        .tintedCard(session.state.color)
+        .tintedCard(session.color)
         .animation(.smooth, value: session.state)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Nhãn cho phiên Hermes; phiên Claude là mặc định nên không cần nhãn.
+private struct AgentBadge: View {
+    let agent: Agent
+
+    var body: some View {
+        if agent == .hermes {
+            Text(agent.name)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(agent.color)
+                .padding(.horizontal, 6).padding(.vertical, 1)
+                .background(agent.color.opacity(0.2), in: .capsule)
+                .fixedSize()
+        }
     }
 }
 
@@ -258,8 +284,9 @@ private struct SessionRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            StateGlyph(state: session.state, size: 11).frame(width: 38).padding(.trailing, 4) // thẳng lề với thẻ phía trên
+            StateGlyph(state: session.state, agent: session.agent, size: 11).frame(width: 38).padding(.trailing, 4) // thẳng lề với thẻ phía trên
             Text(session.project).font(.system(size: 12, weight: .semibold)).layoutPriority(1)
+            AgentBadge(agent: session.agent)
             Text(session.detail ?? session.title ?? "").font(.system(size: 12)).foregroundStyle(.secondary)
             Spacer(minLength: 8)
             if !session.tasks.isEmpty {
@@ -283,7 +310,7 @@ private struct SessionStatus: View {
             if let start = session.turnStartedAt { Text(start, style: .timer).monospacedDigit() }
         }
         .font(.system(size: 11, weight: .semibold, design: .rounded))
-        .foregroundStyle(session.state.color)
+        .foregroundStyle(session.color)
         .fixedSize()
     }
 }
@@ -302,7 +329,7 @@ private struct AlertView: View {
         case .needsInput: ("hand.raised.fill", .orange)
         case .done: ("checkmark", .green)
         case .failed: ("exclamationmark.triangle.fill", .red)
-        case .taskCompleted: ("checklist.checked", .claude)
+        case .taskCompleted: ("checklist.checked", alert.agent.color)
         case .info: ("info", .secondary)
         }
     }
@@ -339,7 +366,7 @@ private struct AlertView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help(session?.origin == nil ? "Đóng thông báo" : "Mở cuộc trò chuyện")
+        .help(alert.origin == nil ? "Đóng thông báo" : "Mở cuộc trò chuyện")
         .overlay(alignment: .topTrailing) {
             if isHovering {
                 Button(action: dismiss) {

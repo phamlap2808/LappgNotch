@@ -34,10 +34,10 @@ enum Format {
 }
 
 extension ClaudeSession.State {
-    var color: Color {
+    func color(for agent: Agent) -> Color {
         switch self {
         case .idle: .secondary
-        case .working: .claude
+        case .working: agent.color
         case .waiting: .orange
         case .done: .green
         case .failed: .red
@@ -48,12 +48,22 @@ extension ClaudeSession.State {
         switch self {
         case .idle: "Sẵn sàng"
         case .working: "Đang chạy"
+        case .waiting("approval"): "Chờ duyệt"
+        case .waiting("clarify"), .waiting("elicitation"), .waiting("sudo"), .waiting("secret"): "Chờ bạn"
         case let .waiting(tool): tool.map { "Chờ duyệt \($0)" } ?? "Chờ bạn"
         case .done(0): "Đã xong"
         case let .done(count): "Còn \(count) tác vụ nền"
         case .failed: "Lỗi"
         }
     }
+}
+
+extension ClaudeSession {
+    var color: Color { state.color(for: agent) }
+}
+
+extension Agent {
+    var color: Color { self == .claude ? .claude : Color(red: 0.70, green: 0.62, blue: 1.00) }
 }
 
 extension HUDEvent {

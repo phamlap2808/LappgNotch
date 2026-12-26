@@ -28,7 +28,7 @@ struct CompactLeadingView: View {
     }
 }
 
-/// Trạng thái Claude khi có phiên đang hoạt động, ngược lại là pin hoặc RAM.
+/// Trạng thái Claude hoặc Hermes khi có phiên đang hoạt động, ngược lại là pin hoặc RAM.
 struct CompactTrailingView: View {
     let model: AppModel
 
@@ -44,16 +44,16 @@ struct CompactTrailingView: View {
                 .accessibilityLabel(Format.percent(hud.level))
             } else if let session = model.sessions.first, session.state != .idle {
                 HStack(spacing: 4) {
-                    StateGlyph(state: session.state, size: 11)
+                    StateGlyph(state: session.state, agent: session.agent, size: 11)
                     if !session.tasks.isEmpty {
                         Text("\(session.completedTaskCount)/\(session.tasks.count)").monospacedDigit()
                     } else if activeCount > 1 {
                         Text("\(activeCount)").monospacedDigit()
                     }
                 }
-                .foregroundStyle(session.state.color)
+                .foregroundStyle(session.color)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Claude, \(session.project): \(session.state.label)")
+                .accessibilityLabel("\(session.agent.name), \(session.project): \(session.state.label)")
             } else if let battery = model.snapshot.battery {
                 BatteryGlyph(battery: battery)
                     .accessibilityElement()

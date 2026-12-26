@@ -287,3 +287,138 @@ private func event(_ name: String, session: String = "s1", _ extra: [String: Any
         #expect(HookServer.parse(Data(("lappg1\t\tcom.a\n" + json).utf8))?.origin == .app(bundleID: "com.a"))
     }
 }
+
+@Suite struct HermesTests {
+    private static let agent = ["agent": "hermes"]
+
+    @Test func alertsNameHermesAndKeepOrigin() throws {
+        var store = ClaudeSessionStore()
+        var prompt = try event("UserPromptSubmit", Self.agent)
+        prompt.origin = .hermesDesktop(sessionID: "a")
+        _ = store.handle(prompt)
+        #expect(store.sessions.first?.agent == .hermes)
+        let ask = store.handle(try event("PermissionRequest", ["tool_name": "approval", "message": "rm x"]))
+        #expect(ask?.title == "Hermes cần cấp quyền")
+        #expect(ask?.message == "rm x")
+        _ = store.handle(try event("PostToolUse", ["tool_name": "read_file"]))
+        #expect(store.sessions.first?.isWaiting == true)
+        _ = store.handle(try event("PostToolUse", ["tool_name": "approval"]))
+        #expect(store.sessions.first?.state == .working)
+        let done = store.handle(try event("Stop"))
+        #expect(done?.title == "Hermes đã xong")
+        #expect(done?.origin == .hermesDesktop(sessionID: "a"))
+    }
+
+    @Test func taskListReportsNewlyFinishedOnly() throws {
+        func list(_ done: [Bool]) throws -> ClaudeEvent {
+            try event("TaskList", ["agent": "hermes", "tasks": done.enumerated().map {
+                ["id": "\($0.offset)", "subject": "T\($0.offset)", "done": $0.element] as [String: Any]
+            }])
+        }
+        var store = ClaudeSessionStore()
+        #expect(store.handle(try list([false, false])) == nil)
+        let alert = store.handle(try list([true, false]))
+        #expect(alert?.title == "Xong task 1/2")
+        #expect(alert?.message == "T0")
+        #expect(store.handle(try list([true, false])) == nil)
+    }
+
+    @Test func originOpensHermesConversation() {
+        let origin = SessionOrigin(header: "lappg1\thermes:local-a_1\tcom.nousresearch.hermes")
+        #expect(origin == .hermesDesktop(sessionID: "local-a_1"))
+        #expect(origin?.conversationURL?.absoluteString == "hermes://open/local-a_1")
+        #expect(SessionOrigin(header: "lappg1\thermes:a/../b\t") == nil)
+    }
+
+    @Test(arguments: [
+        ("plugins:\n  # x\n  enabled:\n    - td\n    - lappgnotch\nvoice: 1", true),
+        ("plugins:\n  enabled:\n  - 'lappgnotch'\n", true),
+        ("plugins:\n  enabled: [td, lappgnotch]\n", true),
+        ("plugins:\n  enabled:\n    - td\n  disabled:\n    - lappgnotch\n", false),
+        ("other:\n  enabled:\n    - lappgnotch\n", false),
+    ])
+    func readsEnabledList(config: String, expected: Bool) {
+        #expect(HermesInstaller.isEnabled(inConfig: config) == expected)
+    }
+
+    /// Chạy plugin thật bằng Python, gửi qua socket thật.
+    @Test func pluginReportsTurnsButNotSubagentsOrReviews() async throws {
+        let home = URL(filePath: "/tmp/lappg-\(UUID().uuidString.prefix(8))")
+        defer { try? FileManager.default.removeItem(at: home) }
+        try HermesInstaller(home: home, executable: nil).writeFiles()
+        let (stream, continuation) = AsyncStream.makeStream(of: ClaudeEvent.self)
+        let server = try HookServer(path: home.path() + "/s.sock") { continuation.yield($0) }
+        defer { server.stop() }
+
+        let script = """
+        import importlib.util, json, sqlite3, sys
+        db = sqlite3.connect(sys.argv[2]); db.execute("CREATE TABLE sessions (id, cwd, title, source)")
+        db.executemany("INSERT INTO sessions VALUES (?, ?, ?, ?)", [
+            ("a", "/tmp/Du An", "T", "local"), ("old", "/tmp/Cu", None, "local"), ("kid", "/tmp/Cu", None, "subagent")])
+        db.commit()
+        spec = importlib.util.spec_from_file_location("p", sys.argv[1]); p = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(p); h = {}
+        class C: register_hook = staticmethod(h.__setitem__)
+        p.register(C)
+        h["post_tool_call"](session_id="old", turn_id="r", tool_name="skill_manage")
+        h["post_tool_call"](session_id="kid", turn_id="k", tool_name="terminal")
+        h["post_tool_call"](session_id="old", turn_id="0", tool_name="terminal")
+        h["on_session_end"](session_id="old", turn_id="0", completed=True)
+        h["pre_llm_call"](session_id="a", turn_id="1", user_message="hi")
+        h["subagent_start"](child_session_id="c", parent_session_id="a")
+        h["pre_llm_call"](session_id="c", turn_id="2", user_message="sub")
+        h["post_tool_call"](session_id="a", turn_id="review", tool_name="memory")
+        h["on_human_input_request"](session_id="c", kind="approval", prompt="rm x")
+        h["on_human_input_resolved"](session_id="c", kind="approval", prompt="rm x", outcome="once")
+        h["on_session_prompt"](session_id="a", kind="approval")
+        h["post_tool_call"](session_id="a", turn_id="1", tool_name="todo_list", result=json.dumps(
+            {"todos": [{"id": "1", "content": "A", "status": "completed"}, {"id": "2", "content": "B", "status": "cancelled"}]}))
+        h["on_session_end"](session_id="c", turn_id="2", completed=True)
+        h["post_llm_call"](session_id="a2", turn_id="1", assistant_response="ok")
+        h["on_session_end"](session_id="a2", turn_id="1", completed=True)
+        h["on_session_end"](session_id="a", interrupted=True)
+        h["on_session_finalize"](session_id="a")
+        """
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/python3")
+        process.arguments = ["-I", "-c", script, home.path() + "/plugins/lappgnotch/__init__.py", home.path() + "/state.db"]
+        process.environment = ["LAPPGNOTCH_SOCKET": home.path() + "/s.sock", "HERMES_HOME": home.path()]
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+
+        var events: [ClaudeEvent] = []
+        for await event in stream {
+            events.append(event)
+            if event.name == "SessionEnd" { break }
+        }
+        // Lượt đang chạy từ trước khi nối plugin được nhận từ lần gọi công cụ kế tiếp.
+        let adopted = events.prefix { $0.sessionID == "hermes:old" }
+        #expect(adopted.map(\.name) == ["PostToolUse", "PostToolUse", "Stop"])
+        #expect(adopted.first?.cwd == "/tmp/Cu")
+        events.removeFirst(adopted.count)
+        #expect(events.first?.cwd == "/tmp/Du An")
+        #expect(events.map(\.name) == [
+            "UserPromptSubmit", "PermissionRequest", "PostToolUse", "TaskList", "Stop", "SessionEnd",
+        ])
+        #expect(events.allSatisfy { $0.agent == .hermes && $0.sessionID == "hermes:a" })
+        #expect(events[0].origin == .hermesDesktop(sessionID: "a"))
+        #expect(events[3].tasks?.count == 1)
+        #expect(events[4].lastAssistantMessage == "ok")
+    }
+}
+
+/// Cần Hermes thật và một HERMES_HOME tạm: `LAPPG_HERMES_HOME=/tmp/x swift test --filter HermesInstallTests`.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["LAPPG_HERMES_HOME"] != nil))
+struct HermesInstallTests {
+    @Test func removesThenInstalls() throws {
+        let home = URL(filePath: try #require(ProcessInfo.processInfo.environment["LAPPG_HERMES_HOME"]))
+        let installer = HermesInstaller(home: home)
+        try installer.install()
+        #expect(installer.isInstalled && !installer.needsUpdate)
+        try installer.uninstall()
+        #expect(!installer.isInstalled)
+        try installer.install()
+        #expect(installer.isInstalled)
+    }
+}
