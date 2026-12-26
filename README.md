@@ -20,7 +20,7 @@ Script ký bằng chứng chỉ Apple Development nếu có, nếu không thì k
 
 ## Sử dụng
 
-- Bình thường notch hiện ba vạch CPU, GPU, RAM và phần trăm CPU ở bên trái; bên phải là trạng thái Claude hoặc Hermes, hoặc pin khi không có phiên nào.
+- Bình thường notch hiện ba vạch CPU, GPU, RAM và phần trăm CPU ở bên trái; bên phải là pin, kèm trạng thái Claude hoặc Hermes khi có phiên.
 - Rê chuột vào notch để mở bảng đầy đủ: mạng, Focus và pin nằm hai bên notch, dưới là các phiên Claude, Hermes và lịch sử CPU, GPU, RAM. Muốn bảng luôn mở, chọn **Mở bảng theo dõi** ở thanh menu.
 - Bấm vào thông báo hoặc phiên để quay lại đúng cuộc trò chuyện trong app Claude hoặc Hermes. Phiên chạy trong terminal hay trình soạn thảo thì app đó được đưa ra trước, chưa chọn đúng tab.
 - Rê chuột lên thông báo để giữ nó lại; bấm dấu × để đóng mà không mở.

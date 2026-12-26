@@ -142,14 +142,11 @@ private struct StatusStrip: View {
 
     @ViewBuilder private var battery: some View {
         if let battery = model.snapshot.battery {
-            HStack(spacing: 5) {
-                Text(Format.percent(battery.fraction))
-                BatteryGlyph(battery: battery)
-            }
-            .fixedSize()
-            .help(batteryDetail(battery))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Pin \(Format.percent(battery.fraction)), \(batteryDetail(battery))")
+            BatteryGlyph(battery: battery)
+                .fixedSize()
+                .help(batteryDetail(battery))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Pin \(Format.percent(battery.fraction)), \(batteryDetail(battery))")
         }
     }
 

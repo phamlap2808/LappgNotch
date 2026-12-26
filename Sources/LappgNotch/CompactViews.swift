@@ -28,7 +28,7 @@ struct CompactLeadingView: View {
     }
 }
 
-/// Trạng thái Claude hoặc Hermes khi có phiên đang hoạt động, ngược lại là pin hoặc RAM.
+/// Pin, kèm trạng thái Claude hoặc Hermes khi có phiên đang hoạt động. Máy không có pin thì hiện RAM khi rảnh.
 struct CompactTrailingView: View {
     let model: AppModel
 
@@ -43,21 +43,12 @@ struct CompactTrailingView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Format.percent(hud.level))
             } else if let session = model.sessions.first, session.state != .idle {
-                HStack(spacing: 4) {
-                    StateGlyph(state: session.state, agent: session.agent, size: 11)
-                    if !session.tasks.isEmpty {
-                        Text("\(session.completedTaskCount)/\(session.tasks.count)").monospacedDigit()
-                    } else if activeCount > 1 {
-                        Text("\(activeCount)").monospacedDigit()
-                    }
+                HStack(spacing: 8) {
+                    sessionStatus(session)
+                    if let battery = model.snapshot.battery { batteryGlyph(battery) }
                 }
-                .foregroundStyle(session.color)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(session.agent.name), \(session.project): \(session.state.label)")
             } else if let battery = model.snapshot.battery {
-                BatteryGlyph(battery: battery)
-                    .accessibilityElement()
-                    .accessibilityLabel("Pin \(Format.percent(battery.fraction))")
+                batteryGlyph(battery)
             } else {
                 Text(Format.percent(model.snapshot.memory?.fraction)).monospacedDigit()
                     .foregroundStyle(Metric.memory.color)
@@ -66,6 +57,26 @@ struct CompactTrailingView: View {
         }
         .font(.system(size: 12, weight: .semibold, design: .rounded))
         .environment(\.colorScheme, .dark)
+    }
+
+    private func sessionStatus(_ session: ClaudeSession) -> some View {
+        HStack(spacing: 4) {
+            StateGlyph(state: session.state, agent: session.agent, size: 11)
+            if !session.tasks.isEmpty {
+                Text("\(session.completedTaskCount)/\(session.tasks.count)").monospacedDigit()
+            } else if activeCount > 1 {
+                Text("\(activeCount)").monospacedDigit()
+            }
+        }
+        .foregroundStyle(session.color)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(session.agent.name), \(session.project): \(session.state.label)")
+    }
+
+    private func batteryGlyph(_ battery: BatteryStatus) -> some View {
+        BatteryGlyph(battery: battery)
+            .accessibilityElement()
+            .accessibilityLabel("Pin \(Format.percent(battery.fraction))")
     }
 
     private var activeCount: Int {

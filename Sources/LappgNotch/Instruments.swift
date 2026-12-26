@@ -178,29 +178,46 @@ struct LevelBar: View {
     }
 }
 
+/// Cục pin có số phần trăm bên trong. Chữ đổi màu đúng ở ranh giới phần tô để mức nào cũng đọc được.
 struct BatteryGlyph: View {
     let battery: BatteryStatus
+    @Environment(\.colorScheme) private var colorScheme
 
-    private var color: Color {
+    private static let size = CGSize(width: 32, height: 15)
+
+    private var fill: Color {
         if battery.isPluggedIn { return .green }
         return battery.fraction <= 0.2 ? .red : .primary
     }
 
+    private var textOnFill: Color {
+        if battery.isPluggedIn { return .black }
+        return battery.fraction <= 0.2 || colorScheme == .light ? .white : .black
+    }
+
+    private var label: some View {
+        HStack(spacing: 0.5) {
+            Text("\(Int((battery.fraction * 100).rounded()))").monospacedDigit()
+            if battery.isPluggedIn { Image(systemName: "bolt.fill").font(.system(size: 7, weight: .black)) }
+        }
+        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+        .fixedSize()
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+
     var body: some View {
+        let level = Self.size.width * min(1, max(0, battery.fraction))
         HStack(spacing: 1) {
-            RoundedRectangle(cornerRadius: 3.5).strokeBorder(.primary.opacity(0.4), lineWidth: 1)
-                .frame(width: 24, height: 12)
-                .overlay(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2).fill(color)
-                        .frame(width: max(2, 20 * battery.fraction), height: 8)
-                        .padding(.leading, 2)
-                }
-                .overlay {
-                    if battery.isPluggedIn {
-                        Image(systemName: "bolt.fill").font(.system(size: 8, weight: .black)).foregroundStyle(.black)
-                    }
-                }
-            Capsule().fill(.primary.opacity(0.4)).frame(width: 1.5, height: 4)
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.primary.opacity(0.28))
+                label.foregroundStyle(.primary)
+                Rectangle().fill(fill).frame(width: level)
+                label.foregroundStyle(textOnFill)
+                    .mask(alignment: .leading) { Rectangle().frame(width: level) }
+            }
+            .frame(width: Self.size.width, height: Self.size.height)
+            .clipShape(.rect(cornerRadius: 4.5, style: .continuous))
+            Capsule().fill(.primary.opacity(0.4)).frame(width: 1.5, height: 5)
         }
     }
 }
