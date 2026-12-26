@@ -3,6 +3,10 @@
 App macOS hiển thị CPU, GPU, RAM, mạng, pin, Focus và thông báo từ Claude Code, Hermes Agent ngay tại notch.
 Giao diện notch dùng [DynamicNotchKit](https://github.com/MrKai77/DynamicNotchKit).
 
+<img src="docs/images/dashboard.png" width="760" alt="Bảng mở ở notch: mạng, Focus, pin, ba phiên Claude và Hermes, lịch sử CPU, GPU, RAM">
+
+Ảnh trong trang này dựng từ chính giao diện của app với dữ liệu mẫu.
+
 Yêu cầu: macOS 14 trở lên, Xcode có Swift 6. Trên máy không có notch, bảng và thông báo hiện dạng khung nổi (chưa thử trên máy thật).
 
 ## Cài đặt
@@ -25,7 +29,18 @@ Script ký bằng chứng chỉ Apple Development nếu có, nếu không thì k
 - Bấm vào thông báo hoặc phiên để quay lại đúng cuộc trò chuyện trong app Claude hoặc Hermes. Phiên chạy trong terminal hay trình soạn thảo thì app đó được đưa ra trước, chưa chọn đúng tab.
 - Rê chuột lên thông báo để giữ nó lại; bấm dấu × để đóng mà không mở.
 
+<img src="docs/images/compact.png" width="760" alt="Notch thu gọn khi rảnh, khi Claude chạy, khi Hermes chạy và khi Claude chờ bạn">
+
+<details>
+<summary>Cửa sổ Cài đặt</summary>
+
+<img src="docs/images/settings.png" width="460" alt="Toàn bộ mục trong cửa sổ Cài đặt">
+
+</details>
+
 ## HUD
+
+<img src="docs/images/hud.png" width="760" alt="HUD âm lượng, tắt tiếng, độ sáng, cắm sạc, rút sạc và pin yếu">
 
 Khi bạn chỉnh âm lượng hoặc độ sáng, cắm hoặc rút sạc, hay pin tụt xuống 20% và 10%, notch hiện mức mới trong chốc lát. Mỗi loại có công tắc riêng trong **Cài đặt…**.
 
@@ -35,6 +50,8 @@ Khi bạn chỉnh âm lượng hoặc độ sáng, cắm hoặc rút sạc, hay 
 
 ## Khay tệp
 
+<img src="docs/images/music-shelf.png" width="760" alt="Bảng có thẻ điều khiển nhạc và khay chứa hai tệp">
+
 Kéo tệp từ Finder tới notch, bảng tự mở để bạn thả vào khay. Từ khay, kéo tệp sang app khác, bấm đúp để mở, hoặc gửi qua AirDrop. Khay chỉ giữ lối tắt: dọn khay không xoá tệp gốc. Có thể thêm bằng lệnh `open -a LappgNotch <tệp>`.
 
 ## Nhạc
@@ -42,6 +59,8 @@ Kéo tệp từ Finder tới notch, bảng tự mở để bạn thả vào khay
 Bảng hiện bài đang phát từ Music hoặc Spotify, kèm nút lùi, phát/dừng, tới. App chỉ biết bài hát từ lần đổi bài hay phát/dừng đầu tiên sau khi mở. Nhạc trong trình duyệt không hiện.
 
 ## Thông báo từ Claude Code
+
+<img src="docs/images/alerts.png" width="760" alt="Sáu thông báo: cần cấp quyền, xong lượt, xong task, dừng vì lỗi, Hermes xin duyệt lệnh, Hermes có câu hỏi">
 
 Mở **Cài đặt…** từ thanh menu rồi bấm **Kết nối**. App thêm hook vào `~/.claude/settings.json`, giữ nguyên hook khác và tạo bản sao lưu `settings.json.lappgnotch-<thời gian>.bak`. Tệp được ghi lại với các khoá xếp theo bảng chữ cái. **Ngắt kết nối** chỉ gỡ hook của app.
 
