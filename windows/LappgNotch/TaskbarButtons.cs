@@ -21,8 +21,10 @@ internal static class TaskbarButtons
             // Lấy trước khi bật Request: phần tử đọc trong đó chỉ có dữ liệu đệm, không tìm con được.
             var root = AutomationElement.FromHandle(taskbar.Handle);
             using var _ = Request.Activate();
-            var buttons = root.FindAll(
-                TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+            // Thanh nhỏ của app cũng là con của thanh tác vụ: bỏ qua, kẻo nó tự né chính mình.
+            var buttons = root.FindAll(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+                new NotCondition(new PropertyCondition(AutomationElement.ProcessIdProperty, Environment.ProcessId))));
             int? edge = null;
             foreach (AutomationElement button in buttons)
             {

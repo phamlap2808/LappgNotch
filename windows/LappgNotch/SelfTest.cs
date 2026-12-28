@@ -34,6 +34,8 @@ internal sealed class SelfTest(App app, string folder)
             await Task.Delay(5000);
             CheckStrip("màn hình rộng");
 
+            await ToastProbe.Run(log, Capture);
+
             foreach (var isLight in new[] { false, true })
             {
                 var name = isLight ? "light" : "dark";
