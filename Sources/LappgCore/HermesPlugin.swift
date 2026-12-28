@@ -10,7 +10,7 @@ enum HermesPlugin {
 
     static let manifest = """
     name: lappgnotch
-    version: "1.0.0"
+    version: "1.1.0"
     description: "Báo trạng thái phiên Hermes lên notch, qua socket nội bộ của app LappgNotch."
     author: "LappgNotch contributors (GPL-3.0-or-later)"
     provides_hooks:
@@ -53,10 +53,14 @@ enum HermesPlugin {
     _children = {}  # subagent session id -> parent session id
 
 
-    def _socket_path():
+    def _socket_paths():
+        if os.environ.get("LAPPGNOTCH_SOCKET"):
+            return [os.environ["LAPPGNOTCH_SOCKET"]]
         # Not $HOME: Hermes may point it at a per-profile folder.
-        return os.environ.get("LAPPGNOTCH_SOCKET") or os.path.join(
-            pwd.getpwuid(os.getuid()).pw_dir, "Library/Application Support/LappgNotch/hook.sock")
+        home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+        # The app on this machine, then every Mac connected here over SSH.
+        return [str(home / "Library/Application Support/LappgNotch/hook.sock"),
+                *map(str, (home / ".lappgnotch").glob("*.sock"))]
 
 
     def _origin(session_id):
@@ -72,10 +76,15 @@ enum HermesPlugin {
         payload = {"hook_event_name": event, "session_id": "hermes:" + session_id, "agent": "hermes"}
         payload.update({k: v for k, v in fields.items() if v is not None})
         header = "lappg1\t%s\t%s\n" % _origin(session_id)
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-            client.settimeout(0.3)
-            client.connect(_socket_path())
-            client.sendall((header + json.dumps(payload)).encode("utf-8", "replace"))
+        data = (header + json.dumps(payload)).encode("utf-8", "replace")
+        for path in _socket_paths():
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                    client.settimeout(0.3)
+                    client.connect(path)
+                    client.sendall(data)
+            except OSError:
+                pass  # that app is not running
 
 
     def _text(value):

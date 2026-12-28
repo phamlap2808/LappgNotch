@@ -20,6 +20,8 @@ public struct ClaudeSession: Identifiable, Equatable, Sendable {
 
     public let id: String
     public let agent: Agent
+    /// Máy chạy phiên; nil khi là máy này.
+    public let host: String?
     public var project: String
     public var title: String?
     public var state: State
@@ -39,6 +41,7 @@ public struct ClaudeAlert: Identifiable, Equatable, Sendable {
     public let id: UUID
     public var kind: Kind
     public var agent: Agent
+    public var host: String?
     public var sessionID: String
     public var project: String
     public var title: String
@@ -49,12 +52,13 @@ public struct ClaudeAlert: Identifiable, Equatable, Sendable {
     public var origin: SessionOrigin?
 
     public init(
-        kind: Kind, agent: Agent = .claude, sessionID: String, project: String, title: String, message: String,
+        kind: Kind, agent: Agent = .claude, host: String? = nil, sessionID: String, project: String, title: String, message: String,
         turnDuration: TimeInterval? = nil, origin: SessionOrigin? = nil
     ) {
         id = UUID()
         self.kind = kind
         self.agent = agent
+        self.host = host
         self.sessionID = sessionID
         self.project = project
         self.title = title
@@ -91,6 +95,9 @@ public struct ClaudeSessionStore: Sendable {
         byID = byID.filter { now.timeIntervalSince($0.value.updatedAt) < Self.staleAfter }
     }
 
+    /// Mất kết nối tới một máy thì không còn biết phiên ở đó ra sao.
+    public mutating func removeSessions(host: String) { byID = byID.filter { $0.value.host != host } }
+
     public mutating func handle(_ event: ClaudeEvent, now: Date = .now) -> ClaudeAlert? {
         if event.name == "SessionEnd" {
             byID[event.sessionID] = nil
@@ -98,7 +105,7 @@ public struct ClaudeSessionStore: Sendable {
         }
 
         var session = byID[event.sessionID] ?? ClaudeSession(
-            id: event.sessionID, agent: event.agent, project: event.agent.name, state: .idle, updatedAt: now
+            id: event.sessionID, agent: event.agent, host: event.host, project: event.agent.name, state: .idle, updatedAt: now
         )
         // Subagent có thể chạy trong worktree riêng: tên dự án lấy theo phiên chính.
         if event.agentID == nil, let cwd = event.cwd, !cwd.isEmpty {
@@ -112,7 +119,7 @@ public struct ClaudeSessionStore: Sendable {
 
         func alert(_ kind: ClaudeAlert.Kind, _ title: String, _ message: String, duration: TimeInterval? = nil) -> ClaudeAlert {
             ClaudeAlert(
-                kind: kind, agent: session.agent, sessionID: session.id, project: session.project,
+                kind: kind, agent: session.agent, host: session.host, sessionID: session.id, project: session.project,
                 title: title, message: message, turnDuration: duration, origin: session.origin
             )
         }

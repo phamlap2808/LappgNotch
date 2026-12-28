@@ -13,7 +13,8 @@ public final class HookServer: Sendable {
     private let descriptor: Int32
     private let source: any DispatchSourceRead
 
-    public init(path: String, onEvent: @escaping @Sendable (ClaudeEvent) -> Void) throws {
+    /// `host` là máy ở đầu kia của socket; nil khi là chính máy này.
+    public init(path: String, host: String? = nil, onEvent: @escaping @Sendable (ClaudeEvent) -> Void) throws {
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
         let bytes = Array(path.utf8)
@@ -46,7 +47,7 @@ public final class HookServer: Sendable {
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         source.setEventHandler {
             while case let client = accept(fd, nil, nil), client >= 0 {
-                if let event = Self.readEvent(from: client) { onEvent(event) }
+                if let event = Self.readEvent(from: client) { onEvent(host.map(event.from) ?? event) }
                 close(client)
             }
         }

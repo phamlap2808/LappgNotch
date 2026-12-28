@@ -422,3 +422,158 @@ struct HermesInstallTests {
         #expect(installer.isInstalled)
     }
 }
+
+@Suite struct RemoteTests {
+    /// Thay ssh: chạy `sh` tại chỗ với HOME tạm; `-R` thành symlink giữa hai socket.
+    private struct FakeVM {
+        let home = "/tmp/lappgvm-\(UUID().uuidString.prefix(8))"
+        var shell: RemoteShell
+
+        init(host: String = "dev@vm") throws {
+            try FileManager.default.createDirectory(atPath: home + "/.claude", withIntermediateDirectories: true)
+            let script = """
+            #!/bin/sh
+            export HOME='\(home)' PATH=/usr/bin:/bin
+            unset HERMES_HOME
+            while [ $# -gt 0 ]; do
+              [ "$1" = -R ] && ln -s "${2#*:}" "${2%%:*}"
+              shift
+            done
+            echo "Welcome to the VM"
+            exec sh
+            """
+            try Data(script.utf8).write(to: URL(filePath: home + "/ssh"))
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home + "/ssh")
+            shell = RemoteShell(host: try #require(RemoteHost(destination: host)), executable: URL(filePath: home + "/ssh"))
+        }
+
+        var settings: URL { URL(filePath: home + "/.claude/settings.json") }
+        func remove() { try? FileManager.default.removeItem(atPath: home) }
+    }
+
+    @Test(arguments: ["-oProxyCommand=x", "", "a b", "vm;ls", "$(x)", "ssh://-x"])
+    func rejectsUnsafeDestinations(text: String) { #expect(RemoteHost(destination: text) == nil) }
+
+    @Test(arguments: [("dev@10.0.0.5", "10.0.0.5"), ("my-vm", "my-vm"), (" ssh://me@vm.lan:2222 ", "vm.lan")])
+    func namesHosts(text: String, name: String) { #expect(RemoteHost(destination: text)?.name == name) }
+
+    @Test func installKeepsForeignSettingsAndUninstallRestores() throws {
+        let vm = try FakeVM()
+        defer { vm.remove() }
+        let original = #"{"model":"x","hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo 'a' $HOME \\ `b`"}]}]}}"#
+        try Data(original.utf8).write(to: vm.settings)
+        let installer = RemoteInstaller(shell: vm.shell)
+        #expect(try installer.install().agents == [.claude])
+        let first = try String(contentsOf: vm.settings, encoding: .utf8)
+        #expect(first.contains(RemoteInstaller.hook.marker))
+        #expect(try installer.install().agents == [.claude]) // cài lại không đổi gì
+        #expect(try String(contentsOf: vm.settings, encoding: .utf8) == first)
+        try installer.uninstall()
+        let restored = try JSONSerialization.jsonObject(with: Data(contentsOf: vm.settings)) as? NSDictionary
+        #expect(try restored == JSONSerialization.jsonObject(with: Data(original.utf8)) as? NSDictionary)
+        #expect(!FileManager.default.fileExists(atPath: vm.home + "/.lappgnotch"))
+    }
+
+    @Test func brokenHermesDoesNotBlockClaude() throws {
+        let vm = try FakeVM()
+        defer { vm.remove() }
+        let bin = vm.home + "/.local/bin"
+        try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        try Data("#!/bin/sh\necho boom >&2\nexit 1\n".utf8).write(to: URL(filePath: bin + "/hermes"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin + "/hermes")
+        let result = try RemoteInstaller(shell: vm.shell).install()
+        #expect(result == .init(agents: [.claude], hermesError: "boom"))
+        #expect(!FileManager.default.fileExists(atPath: vm.home + "/.hermes/plugins/lappgnotch"))
+    }
+
+    @Test func refusesBrokenSettings() throws {
+        let vm = try FakeVM()
+        defer { vm.remove() }
+        try Data("{ not json".utf8).write(to: vm.settings)
+        #expect(throws: HookInstaller.InstallError.self) { try RemoteInstaller(shell: vm.shell).install() }
+        #expect(try String(contentsOf: vm.settings, encoding: .utf8) == "{ not json")
+    }
+
+    @Test func tunnelDeliversTaggedEventsAndCleansUp() async throws {
+        let vm = try FakeVM()
+        defer { vm.remove() }
+        _ = try RemoteInstaller(shell: vm.shell).install()
+
+        let (events, eventSink) = AsyncStream.makeStream(of: ClaudeEvent.self)
+        let (states, stateSink) = AsyncStream.makeStream(of: RemoteTunnel.State.self)
+        let local = vm.home + "/local.sock"
+        let server = try HookServer(path: local, host: vm.shell.host.name) { eventSink.yield($0) }
+        defer { server.stop() }
+        let tunnel = RemoteTunnel(shell: vm.shell, localSocket: local) { stateSink.yield($0) }
+        tunnel.start()
+        for await state in states where state != .connecting { #expect(state == .connected); break }
+
+        let hook = Process()
+        hook.executableURL = URL(filePath: "/bin/sh")
+        hook.arguments = ["-c", RemoteInstaller.hook.command]
+        hook.environment = ["HOME": vm.home, "PATH": "/usr/bin:/bin"]
+        let input = Pipe()
+        hook.standardInput = input
+        try hook.run()
+        try input.fileHandleForWriting.write(contentsOf: Data(
+            #"{"hook_event_name":"Stop","session_id":"s","cwd":"/srv/shop","last_assistant_message":"Xong"}"#.utf8))
+        try input.fileHandleForWriting.close()
+        var iterator = events.makeAsyncIterator()
+        let event = try #require(await iterator.next())
+        #expect(event.host == "vm" && event.sessionID == "vm/s")
+
+        var store = ClaudeSessionStore()
+        let alert = store.handle(event)
+        #expect(alert?.host == "vm" && alert?.project == "shop")
+        store.removeSessions(host: "vm")
+        #expect(store.sessions.isEmpty)
+
+        let remote = vm.home + "/.lappgnotch/\(vm.shell.host.id).sock"
+        tunnel.stop()
+        for _ in 0 ..< 40 where (try? FileManager.default.attributesOfItem(atPath: remote)) != nil {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect((try? FileManager.default.attributesOfItem(atPath: remote)) == nil)
+    }
+
+    @Test func remoteCannotChooseWhichAppOpens() throws {
+        func origin(_ header: String) throws -> SessionOrigin? {
+            let data = Data("\(header)\n{\"hook_event_name\":\"Stop\",\"session_id\":\"s\"}".utf8)
+            return try #require(HookServer.parse(data)).from("vm").origin
+        }
+        #expect(try origin("lappg1\t\tcom.apple.Terminal") == nil)
+        #expect(try origin("lappg1\thermes:x\tcom.nousresearch.hermes") == nil)
+        #expect(try origin("lappg1\tlocal_ab\t") == .claudeDesktop(sessionID: "local_ab"))
+    }
+
+    @Test func classifiesErrors() {
+        #expect(RemoteError(stderr: "me@vm: Permission denied (publickey).\r\n").needsUser)
+        #expect(RemoteError(stderr: "Host key verification failed.\n").needsUser)
+        #expect(!RemoteError(stderr: "ssh: connect to host vm port 22: Connection refused").needsUser)
+    }
+}
+
+/// Chạy với sshd thật: LAPPG_SSH là script gọi ssh kèm cấu hình thử, LAPPG_SSH_HOST là máy đích.
+/// Giữ kết nối và in sự kiện trong LAPPG_SSH_SECONDS giây.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["LAPPG_SSH_HOST"] != nil))
+struct RemoteLiveTests {
+    @Test func installConnectUninstall() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        var shell = RemoteShell(host: try #require(RemoteHost(destination: environment["LAPPG_SSH_HOST"]!)))
+        if let ssh = environment["LAPPG_SSH"] { shell.executable = URL(filePath: ssh) }
+        print("installed:", try RemoteInstaller(shell: shell).install())
+        let path = "/tmp/lappg dir \(shell.host.id)/remote.sock"
+        let server = try HookServer(path: path, host: shell.host.name) {
+            print("event:", $0.agent, $0.name, $0.sessionID, $0.cwd ?? "-", $0.toolName ?? "", $0.error ?? "")
+        }
+        defer { server.stop() }
+        let (states, sink) = AsyncStream.makeStream(of: RemoteTunnel.State.self)
+        let tunnel = RemoteTunnel(shell: shell, localSocket: path) { print("state:", $0); sink.yield($0) }
+        tunnel.start()
+        for await state in states where state != .connecting { try #require(state == .connected); break }
+        try await Task.sleep(for: .seconds(Double(environment["LAPPG_SSH_SECONDS"] ?? "0") ?? 0))
+        tunnel.stop()
+        try await Task.sleep(for: .seconds(1))
+        try RemoteInstaller(shell: shell).uninstall()
+    }
+}

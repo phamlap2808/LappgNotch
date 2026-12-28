@@ -29,6 +29,11 @@ final class AppModel {
     private(set) var isChangingHermes = false
     private(set) var hermesError: String?
     private(set) var serverError: String?
+    private(set) var remotes: [RemoteHost] = []
+    private(set) var remoteStates: [RemoteHost.ID: RemoteTunnel.State] = [:]
+    /// Máy đang được cài hoặc gỡ hook.
+    private(set) var changingRemote: String?
+    private(set) var remoteMessage: String?
 
     /// Giữ bảng luôn mở, không cần rê chuột.
     var isPinned = AppModel.preference("isPinned", default: false) {
@@ -99,6 +104,7 @@ final class AppModel {
     private let installer = HookInstaller()
     private let hermes = HermesInstaller()
     private var server: HookServer?
+    private var tunnels: [RemoteHost.ID: (server: HookServer, tunnel: RemoteTunnel)] = [:]
     private var sampling: Task<Void, Never>?
     private var hudMonitor: HUDMonitor?
     private var hudTimer: Task<Void, Never>?
@@ -121,6 +127,8 @@ final class AppModel {
             serverError = "Không mở được kênh nhận thông báo: \(error)"
         }
 
+        startRemotes()
+
         hudMonitor = HUDMonitor { [weak self] event in self?.show(event) }
         mediaKeys.monitor = hudMonitor
         syncMediaKeys()
@@ -140,6 +148,7 @@ final class AppModel {
     func stop() {
         sampling?.cancel()
         server?.stop()
+        for id in tunnels.keys { closeTunnel(id) }
         mediaKeys.stop()
     }
 
@@ -255,6 +264,105 @@ final class AppModel {
             kind: .done, sessionID: "test", project: "LappgNotch",
             title: "Claude đã xong", message: "Đây là thông báo thử", turnDuration: 83
         ))
+    }
+
+    // MARK: Máy khác qua SSH
+
+    private func startRemotes() {
+        if let data = UserDefaults.standard.data(forKey: "remoteHosts") {
+            remotes = (try? JSONDecoder().decode([RemoteHost].self, from: data)) ?? []
+        }
+        remotes.forEach(openTunnel)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tunnels.values.forEach { $0.tunnel.reconnect() } }
+        }
+    }
+
+    private func saveRemotes() { UserDefaults.standard.set(try? JSONEncoder().encode(remotes), forKey: "remoteHosts") }
+
+    /// Cài hook trên máy kia rồi giữ kết nối. Trả về false khi địa chỉ không hợp lệ.
+    func addRemote(_ destination: String) -> Bool {
+        remoteMessage = nil
+        guard let host = RemoteHost(destination: destination) else {
+            remoteMessage = "Địa chỉ không hợp lệ. Nhập như sau lệnh ssh, ví dụ user@10.0.0.5."
+            return false
+        }
+        guard !remotes.contains(where: { $0.name == host.name }) else {
+            remoteMessage = "Máy \(host.name) đã có trong danh sách."
+            return false
+        }
+        changingRemote = host.name
+        Task {
+            let result = await Task.detached { Result { try RemoteInstaller(host: host).install() } }.value
+            changingRemote = nil
+            switch result {
+            case let .success(installed):
+                remotes.append(host)
+                saveRemotes()
+                openTunnel(host)
+                remoteMessage = "Đã cài cho \(installed.agents.map(\.name).joined(separator: " và ")) trên \(host.name). "
+                    + (installed.hermesError.map { "Chưa nối được Hermes: \($0)" }
+                        ?? "Phiên đang mở ở đó có thể cần khởi động lại.")
+            case let .failure(error):
+                remoteMessage = "\(host.name): \(error.localizedDescription)"
+            }
+        }
+        return true
+    }
+
+    func removeRemote(_ host: RemoteHost) {
+        remoteMessage = nil
+        changingRemote = host.name
+        closeTunnel(host.id)
+        store.removeSessions(host: host.name)
+        updateSessions()
+        Task {
+            let result = await Task.detached { Result { try RemoteInstaller(host: host).uninstall() } }.value
+            changingRemote = nil
+            remotes.removeAll { $0.id == host.id }
+            saveRemotes()
+            if case let .failure(error) = result {
+                remoteMessage = "Đã bỏ \(host.name) khỏi danh sách nhưng chưa gỡ được hook trên đó: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func reconnectRemote(_ host: RemoteHost) { tunnels[host.id]?.tunnel.reconnect() }
+
+    private func openTunnel(_ host: RemoteHost) {
+        // Mỗi máy một socket riêng, nên nguồn của sự kiện do app biết chứ không do máy kia tự khai.
+        let path = (HookInstaller.defaultSocketPath as NSString).deletingLastPathComponent + "/remote-\(host.id).sock"
+        do {
+            let server = try HookServer(path: path, host: host.name) { [weak self] event in
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.receive(event) } }
+            }
+            let tunnel = RemoteTunnel(host: host, localSocket: path) { [weak self] state in
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.remoteChanged(host, state) } }
+            }
+            tunnels[host.id] = (server, tunnel)
+            tunnel.start()
+        } catch {
+            remoteStates[host.id] = .failed("Không mở được kênh nhận thông báo: \(error)", retries: false)
+        }
+    }
+
+    private func closeTunnel(_ id: RemoteHost.ID) {
+        guard let (server, tunnel) = tunnels.removeValue(forKey: id) else { return }
+        tunnel.stop()
+        server.stop()
+        remoteStates[id] = nil
+    }
+
+    private func remoteChanged(_ host: RemoteHost, _ state: RemoteTunnel.State) {
+        guard tunnels[host.id] != nil else { return }
+        // Rớt một nhịp thì giữ phiên; nối lại vẫn hỏng thì bỏ, kẻo notch báo "đang chạy" mãi.
+        if case .failed = state, remoteStates[host.id] == .connecting {
+            store.removeSessions(host: host.name)
+            updateSessions()
+        }
+        remoteStates[host.id] = state
     }
 
     // MARK: Hook

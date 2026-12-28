@@ -42,6 +42,8 @@ public struct ClaudeEvent: Decodable, Sendable {
     public var tasks: [TaskItem]?
     /// Không nằm trong JSON của Claude Code; HookServer điền từ dòng đầu của lệnh hook.
     public var origin: SessionOrigin?
+    /// Máy chạy phiên; nil khi là máy này.
+    public var host: String?
 
     enum CodingKeys: String, CodingKey {
         case name = "hook_event_name"
@@ -82,5 +84,15 @@ public struct ClaudeEvent: Decodable, Sendable {
         taskSubject = text(.taskSubject)
         backgroundTasks = try? c.decodeIfPresent([BackgroundTask].self, forKey: .backgroundTasks)
         tasks = try? c.decodeIfPresent([TaskItem].self, forKey: .tasks)
+    }
+
+    /// Gắn sự kiện với máy khác. Chỉ giữ link của app Claude (phiên SSH mở từ app trên máy này);
+    /// máy kia không được chọn app nào sẽ mở, và phiên Hermes ở đó không có trong app Hermes tại đây.
+    func from(_ host: String) -> ClaudeEvent {
+        var event = self
+        event.host = host
+        event.sessionID = "\(host)/\(sessionID)"
+        if case .claudeDesktop = origin {} else { event.origin = nil }
+        return event
     }
 }

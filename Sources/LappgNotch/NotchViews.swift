@@ -230,7 +230,7 @@ private struct SessionCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(session.project).font(.system(size: 15, weight: .semibold))
-                    AgentBadge(agent: session.agent)
+                    SessionBadges(session: session)
                     if let title = session.title {
                         Text(title).font(.system(size: 12)).foregroundStyle(.secondary)
                     }
@@ -260,19 +260,23 @@ private struct SessionCard: View {
     }
 }
 
-/// Nhãn cho phiên Hermes; phiên Claude là mặc định nên không cần nhãn.
-private struct AgentBadge: View {
-    let agent: Agent
+/// Nhãn cho phiên Hermes và phiên trên máy khác; Claude ở máy này là mặc định nên không cần nhãn.
+private struct SessionBadges: View {
+    let session: ClaudeSession
 
     var body: some View {
-        if agent == .hermes {
-            Text(agent.name)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(agent.color)
-                .padding(.horizontal, 6).padding(.vertical, 1)
-                .background(agent.color.opacity(0.2), in: .capsule)
-                .fixedSize()
-        }
+        if session.agent == .hermes { badge(Text(session.agent.name), session.agent.color) }
+        if let host = session.host { badge(Text("\(Image(systemName: "server.rack")) \(host)"), .teal) }
+    }
+
+    private func badge(_ text: Text, _ color: Color) -> some View {
+        text
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .background(color.opacity(0.2), in: .capsule)
+            .frame(maxWidth: 130)
+            .fixedSize()
     }
 }
 
@@ -283,7 +287,7 @@ private struct SessionRow: View {
         HStack(spacing: 8) {
             StateGlyph(state: session.state, agent: session.agent, size: 11).frame(width: 38).padding(.trailing, 4) // thẳng lề với thẻ phía trên
             Text(session.project).font(.system(size: 12, weight: .semibold)).layoutPriority(1)
-            AgentBadge(agent: session.agent)
+            SessionBadges(session: session)
             Text(session.detail ?? session.title ?? "").font(.system(size: 12)).foregroundStyle(.secondary)
             Spacer(minLength: 8)
             if !session.tasks.isEmpty {
@@ -346,7 +350,7 @@ private struct AlertView: View {
                         Text(alert.turnDuration.map(Format.duration) ?? "")
                             .font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(icon.color)
                     }
-                    (Text(alert.project).fontWeight(.semibold) + Text(alert.message.isEmpty ? "" : "  " + alert.message))
+                    (Text(alert.project + (alert.host.map { " · \($0)" } ?? "")).fontWeight(.semibold) + Text(alert.message.isEmpty ? "" : "  " + alert.message))
                         .font(.system(size: 12))
                         .foregroundStyle(.primary.opacity(0.75))
                         .lineLimit(2)

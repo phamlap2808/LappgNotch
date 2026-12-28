@@ -12,8 +12,13 @@ public struct HookInstaller: Sendable {
         }
     }
 
-    /// Dấu hiệu nhận ra hook của app này.
-    private static let marker = "LappgNotch/hook.sock"
+    /// Lệnh hook, và dấu hiệu để nhận ra nó trong settings.json.
+    struct Hook: Sendable {
+        var command: String
+        var marker: String
+    }
+
+    private static let local = Hook(command: command, marker: "LappgNotch/hook.sock")
 
     static let events = [
         "SessionStart", "SessionEnd", "UserPromptSubmit", "PermissionRequest", "Notification",
@@ -39,7 +44,7 @@ public struct HookInstaller: Sendable {
     public var isInstalled: Bool {
         guard let hooks = (try? load())?["hooks"] as? [String: Any] else { return false }
         return Self.events.allSatisfy { event in
-            (hooks[event] as? [[String: Any]] ?? []).contains(where: Self.isOurs)
+            (hooks[event] as? [[String: Any]] ?? []).contains { Self.isOurs($0, Self.local) }
         }
     }
 
@@ -50,42 +55,53 @@ public struct HookInstaller: Sendable {
             (groups as? [[String: Any]] ?? []).contains { group in
                 (group["hooks"] as? [[String: Any]] ?? []).contains {
                     guard let command = $0["command"] as? String else { return false }
-                    return command.contains(Self.marker) && command != Self.command
+                    return command.contains(Self.local.marker) && command != Self.command
                 }
             }
         }
     }
 
-    public func install() throws {
-        var settings = Self.removingOurHooks(from: try load())
-        var hooks = settings["hooks"] as? [String: Any] ?? [:]
-        for event in Self.events {
-            // Sai kiểu nghĩa là ta không hiểu cấu trúc: không được ghi đè.
-            guard hooks[event] == nil || hooks[event] is [[String: Any]] else { throw InstallError.unreadableSettings }
-            let entry: [String: Any] = ["hooks": [["type": "command", "command": Self.command, "timeout": 5]]]
-            hooks[event] = (hooks[event] as? [[String: Any]] ?? []) + [entry]
-        }
-        settings["hooks"] = hooks
-        try save(settings)
-    }
+    public func install() throws { try save(Self.addingHooks(Self.local, to: try load())) }
 
     public func uninstall() throws {
-        try save(Self.removingOurHooks(from: try load()))
+        try save(Self.removingHooks(Self.local, from: try load()))
     }
 
     // MARK: Nội bộ
 
-    private static func isOurs(_ group: [String: Any]) -> Bool {
-        (group["hooks"] as? [[String: Any]] ?? []).contains { ($0["command"] as? String)?.contains(marker) == true }
+    /// Sửa nội dung settings.json của máy khác. Trả về nil khi không có gì phải đổi.
+    static func rewrite(_ text: String, hook: Hook, install: Bool) throws -> String? {
+        let isEmpty = text.allSatisfy(\.isWhitespace)
+        let old = isEmpty ? [:] : try parse(Data(text.utf8))
+        let new = install ? try addingHooks(hook, to: old) : removingHooks(hook, from: old)
+        if (old as NSDictionary).isEqual(to: new) { return nil }
+        return String(decoding: try serialize(new), as: UTF8.self)
     }
 
-    private static func removingOurHooks(from settings: [String: Any]) -> [String: Any] {
+    private static func addingHooks(_ hook: Hook, to settings: [String: Any]) throws -> [String: Any] {
+        var settings = removingHooks(hook, from: settings)
+        var hooks = settings["hooks"] as? [String: Any] ?? [:]
+        for event in events {
+            // Sai kiểu nghĩa là ta không hiểu cấu trúc: không được ghi đè.
+            guard hooks[event] == nil || hooks[event] is [[String: Any]] else { throw InstallError.unreadableSettings }
+            let entry: [String: Any] = ["hooks": [["type": "command", "command": hook.command, "timeout": 5]]]
+            hooks[event] = (hooks[event] as? [[String: Any]] ?? []) + [entry]
+        }
+        settings["hooks"] = hooks
+        return settings
+    }
+
+    private static func isOurs(_ group: [String: Any], _ hook: Hook) -> Bool {
+        (group["hooks"] as? [[String: Any]] ?? []).contains { ($0["command"] as? String)?.contains(hook.marker) == true }
+    }
+
+    private static func removingHooks(_ hook: Hook, from settings: [String: Any]) -> [String: Any] {
         guard var hooks = settings["hooks"] as? [String: Any] else { return settings }
         for (event, value) in hooks {
-            guard let groups = value as? [[String: Any]], groups.contains(where: isOurs) else { continue }
+            guard let groups = value as? [[String: Any]], groups.contains(where: { isOurs($0, hook) }) else { continue }
             let kept: [[String: Any]] = groups.compactMap { group in
-                guard isOurs(group), let entries = group["hooks"] as? [[String: Any]] else { return group }
-                let others = entries.filter { ($0["command"] as? String)?.contains(marker) != true }
+                guard isOurs(group, hook), let entries = group["hooks"] as? [[String: Any]] else { return group }
+                let others = entries.filter { ($0["command"] as? String)?.contains(hook.marker) != true }
                 guard !others.isEmpty else { return nil }
                 var group = group
                 group["hooks"] = others
@@ -98,9 +114,7 @@ public struct HookInstaller: Sendable {
         return settings
     }
 
-    private func load() throws -> [String: Any] {
-        guard FileManager.default.fileExists(atPath: settingsURL.path(percentEncoded: false)) else { return [:] }
-        let data = try Data(contentsOf: settingsURL)
+    private static func parse(_ data: Data) throws -> [String: Any] {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               object["hooks"] == nil || object["hooks"] is [String: Any] else {
             throw InstallError.unreadableSettings
@@ -108,12 +122,19 @@ public struct HookInstaller: Sendable {
         return object
     }
 
+    private static func serialize(_ settings: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys])
+    }
+
+    private func load() throws -> [String: Any] {
+        guard FileManager.default.fileExists(atPath: settingsURL.path(percentEncoded: false)) else { return [:] }
+        return try Self.parse(Data(contentsOf: settingsURL))
+    }
+
     private func save(_ settings: [String: Any]) throws {
         let manager = FileManager.default
         let path = settingsURL.path(percentEncoded: false)
-        let data = try JSONSerialization.data(
-            withJSONObject: settings, options: [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]
-        )
+        let data = try Self.serialize(settings)
         try manager.createDirectory(at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
 
         var permissions: Any = 0o600

@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Bindable var model: AppModel
     @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
+    @State private var newRemote = ""
 
     var body: some View {
         Form {
@@ -43,6 +44,23 @@ struct SettingsView: View {
                 if let error = model.hermesError {
                     Text(error).font(.caption).foregroundStyle(.red)
                 }
+            }
+
+            Section("Máy khác qua SSH (VM, server)") {
+                ForEach(model.remotes) { host in remoteRow(host) }
+                HStack {
+                    TextField("Thêm máy", text: $newRemote, prompt: Text("user@vm hoặc tên trong ~/.ssh/config"))
+                        .onSubmit(addRemote)
+                    if model.changingRemote != nil {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button("Kết nối", action: addRemote).disabled(newRemote.isEmpty)
+                    }
+                }
+                .disabled(model.changingRemote != nil)
+                if let message = model.remoteMessage { Text(message).font(.caption) }
+                Text("Nhận thông báo từ Claude Code và Hermes chạy trên máy đó. App đăng nhập bằng khoá SSH sẵn có, thêm hook vào ~/.claude/settings.json (có sao lưu) và plugin Hermes ở đó. Không mở cổng mạng nào.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
 
             Section("Thông báo từ trợ lý") {
@@ -111,6 +129,34 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 460, height: 620)
+    }
+
+    private func addRemote() {
+        if model.addRemote(newRemote) { newRemote = "" }
+    }
+
+    @ViewBuilder private func remoteRow(_ host: RemoteHost) -> some View {
+        let state = model.remoteStates[host.id]
+        let (label, color): (String, Color) = switch state {
+        case .connected: ("Đã kết nối", .green)
+        case .failed: ("Mất kết nối", .red)
+        case .connecting, nil: ("Đang kết nối", .orange)
+        }
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent {
+                if case .failed = state { Button("Thử lại") { model.reconnectRemote(host) } }
+                Button("Ngắt kết nối") { model.removeRemote(host) }.disabled(model.changingRemote != nil)
+            } label: {
+                HStack(spacing: 6) {
+                    Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(host.destination)
+                    Text(label).foregroundStyle(.secondary)
+                }
+            }
+            if case let .failed(reason, retries) = state {
+                Text(reason + (retries ? "\nApp đang tự thử lại." : "")).font(.caption).foregroundStyle(.red)
+            }
+        }
     }
 
     private func setLaunchAtLogin(_ enabled: Bool) {

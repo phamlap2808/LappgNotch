@@ -73,7 +73,7 @@ Mở **Cài đặt…** từ thanh menu rồi bấm **Kết nối**. App thêm h
 
 Hook chuyển JSON qua Unix socket `~/Library/Application Support/LappgNotch/hook.sock`, chỉ tài khoản của bạn truy cập được. App không mở cổng mạng, không gửi dữ liệu ra ngoài và không lưu nội dung phiên. App không chạy thì hook thoát ngay, không cản Claude.
 
-Phiên Claude Code chạy trên cloud hoặc máy khác không gọi hook trên máy này nên sẽ không hiện.
+Phiên trên VM hay server: xem [Máy khác qua SSH](#máy-khác-qua-ssh). Phiên trên cloud của Claude không hiện.
 
 ## Thông báo từ Hermes Agent
 
@@ -87,6 +87,28 @@ Mở **Cài đặt…** → **Hermes Agent** → **Kết nối**. App chép mộ
 | Hermes dừng vì lỗi | `on_session_end` |
 
 Plugin chỉ quan sát, dùng chung socket với hook Claude và bỏ qua mọi lỗi, nên app không chạy thì Hermes vẫn bình thường. Subagent không hiện thành phiên riêng. Chỉ hỗ trợ profile mặc định ở `~/.hermes`. Đã thử với Hermes Agent 1.0.8.
+
+## Máy khác qua SSH
+
+<img src="docs/images/remote.png" width="760" alt="Phiên Claude trên dev-vm và phiên Hermes trên gpu-server hiện ở notch, kèm thông báo xin quyền từ dev-vm">
+
+Claude Code và Hermes chạy trên VM hay server cũng báo về notch, kèm tên máy. Mở **Cài đặt…** → **Máy khác qua SSH**, nhập địa chỉ như sau lệnh `ssh` (tên trong `~/.ssh/config`, `user@host` hoặc `ssh://user@host:port`) rồi bấm **Kết nối**.
+
+Cần có:
+
+- Đăng nhập được bằng khoá SSH hoặc ssh-agent; app không hỏi mật khẩu. Máy mới thì chạy `ssh` tới đó một lần trong Terminal để xác nhận khoá máy.
+- Trên máy đó có `python3` hoặc `perl`, và sshd cho chuyển tiếp socket (mặc định là có).
+
+App làm gì:
+
+- Trên máy kia, app thêm hook vào `~/.claude/settings.json` (có sao lưu cạnh tệp), đặt script `~/.lappgnotch/hook`, và cài plugin Hermes nếu có Hermes. **Ngắt kết nối** gỡ những thứ này, trừ khi còn máy Mac khác đang dùng chung.
+- App giữ một kết nối `ssh -R` chuyển socket `~/.lappgnotch/<id>.sock` về máy Mac. Không mở cổng mạng. Rớt mạng hay máy ngủ dậy thì tự nối lại; sự kiện trong lúc rớt sẽ mất.
+
+Giới hạn:
+
+- Bấm vào thông báo từ máy khác chỉ đóng thông báo, trừ khi phiên đó mở từ app Claude trên máy Mac này.
+- Claude Code hay Hermes chạy trong container trên máy đó không thấy được hook. Hermes chỉ hỗ trợ profile mặc định.
+- `LocalForward` khai trong `~/.ssh/config` cho máy đó cũng được kết nối này mở.
 
 ## Quyền cho Focus
 
@@ -114,6 +136,12 @@ Thử cài/gỡ plugin với Hermes thật trong thư mục tạm:
 
 ```bash
 LAPPG_HERMES_HOME=/tmp/hermes-thu swift test --filter HermesInstallTests
+```
+
+Thử toàn bộ đường SSH với một máy thật (cài hook, nối, chờ sự kiện, rồi gỡ):
+
+```bash
+LAPPG_SSH_HOST=my-vm LAPPG_SSH_SECONDS=30 swift test --filter RemoteLiveTests
 ```
 
 `Sources/LappgCore` chứa phần đo và xử lý sự kiện, `Sources/LappgNotch` chứa giao diện.
