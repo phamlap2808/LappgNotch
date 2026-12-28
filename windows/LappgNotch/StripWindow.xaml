@@ -1,0 +1,31 @@
+<Window x:ClassModifier="internal" x:Class="LappgNotch.StripWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="clr-namespace:LappgNotch"
+        Title="LappgNotch" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True" SizeToContent="WidthAndHeight" UseLayoutRounding="True">
+  <!-- Nền gần như trong suốt để cả vùng đều bấm được. -->
+  <Button x:Name="Open" Style="{StaticResource Flat}" Background="#01808080" Height="40" Padding="8,4"
+          AutomationProperties.Name="LappgNotch, mở bảng theo dõi">
+    <StackPanel Orientation="Horizontal">
+      <StackPanel.Resources>
+        <Style x:Key="Track" TargetType="Border">
+          <Setter Property="Width" Value="4" /><Setter Property="Height" Value="16" />
+          <Setter Property="CornerRadius" Value="2" /><Setter Property="Margin" Value="0,0,3,0" />
+          <Setter Property="Background" Value="{x:Static app:Palette.Track}" />
+        </Style>
+      </StackPanel.Resources>
+      <Border Style="{StaticResource Track}">
+        <Border CornerRadius="2" VerticalAlignment="Bottom" Background="{x:Static app:Palette.Cpu}" Height="{Binding CpuBar, Mode=OneWay}" />
+      </Border>
+      <Border Style="{StaticResource Track}">
+        <Border CornerRadius="2" VerticalAlignment="Bottom" Background="{x:Static app:Palette.Gpu}" Height="{Binding GpuBar, Mode=OneWay}" />
+      </Border>
+      <Border Style="{StaticResource Track}">
+        <Border CornerRadius="2" VerticalAlignment="Bottom" Background="{x:Static app:Palette.Memory}" Height="{Binding MemoryBar, Mode=OneWay}" />
+      </Border>
+      <!-- Bề rộng cố định để thanh không giật khi con số đổi. -->
+      <TextBlock Text="{Binding CpuText, Mode=OneWay}" Width="34" TextAlignment="Right" FontWeight="SemiBold" />
+      <TextBlock Style="{StaticResource Glyph}" Margin="10,0,0,0" Text="{Binding First.Glyph, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
+      <TextBlock Margin="5,0,0,0" FontWeight="SemiBold" Text="{Binding StripText, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
+    </StackPanel>
+  </Button>
+</Window>

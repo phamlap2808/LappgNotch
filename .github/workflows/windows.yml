@@ -1,0 +1,38 @@
+name: Windows
+
+on:
+  push:
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Windows 11 thật (không phải Windows Server) để kiểm tra đúng thanh tác vụ của người dùng.
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test Tests
+      - run: dotnet publish LappgNotch -c Release -o publish
+      - name: Self-test on the real taskbar
+        shell: pwsh
+        run: |
+          $app = Start-Process publish/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots" -PassThru
+          if (-not $app.WaitForExit(90000)) { $app.Kill(); Write-Error 'Self-test timed out' }
+          Get-Content shots/report.txt
+          if ($app.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: windows/shots
+          if-no-files-found: ignore

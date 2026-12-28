@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LappgNotch contributors
+
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+
+namespace LappgNotch;
+
+/// <summary>Bảng trượt lên từ thanh tác vụ; cũng dùng cho thông báo.</summary>
+internal partial class FlyoutWindow : Window
+{
+    private readonly bool isAlert;
+    private bool isClosing;
+
+    public FlyoutWindow(AppModel model, bool isAlert)
+    {
+        this.isAlert = isAlert;
+        InitializeComponent();
+        Theme.Apply(Resources);
+        DataContext = model;
+        Dashboard.Visibility = isAlert ? Visibility.Collapsed : Visibility.Visible;
+        Notice.Visibility = isAlert ? Visibility.Visible : Visibility.Collapsed;
+        // Thông báo tự hiện nên không được cướp bàn phím của app đang gõ.
+        ShowActivated = !isAlert;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = Top = -10000;
+        Dismiss.Click += (_, _) => Close();
+        OpenSession.Click += (_, _) => Close(); // bản thử chưa có phiên thật để mở
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+        Closing += (_, _) => isClosing = true;
+        // Bấm ra ngoài thì đóng, như bảng cài đặt nhanh.
+        Deactivated += (_, _) => { if (!isAlert && !isClosing && !KeepsOpen) Close(); };
+    }
+
+    /// <summary>Chế độ tự chụp ảnh: không đóng khi mất focus.</summary>
+    public bool KeepsOpen { get; init; }
+    public nint Handle => new WindowInteropHelper(this).Handle;
+    public Box Bounds => Native.GetWindowRect(Handle, out var box) ? box : default;
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var style = Native.GetWindowLongPtr(Handle, Native.GwlExStyle) | Native.WsExToolWindow;
+        if (isAlert) style |= Native.WsExNoActivate;
+        Native.SetWindowLongPtr(Handle, Native.GwlExStyle, style);
+
+        HwndSource.FromHwnd(Handle)!.CompositionTarget!.BackgroundColor = Colors.Transparent;
+        SetAttribute(20, Theme.IsTaskbarDark ? 1 : 0); // DWMWA_USE_IMMERSIVE_DARK_MODE
+        SetAttribute(33, 2);                           // DWMWA_WINDOW_CORNER_PREFERENCE: bo tròn
+        if (Theme.HasBackdrop) SetAttribute(38, 3);    // DWMWA_SYSTEMBACKDROP_TYPE: Acrylic
+    }
+
+    private void SetAttribute(int attribute, int value) => Native.DwmSetWindowAttribute(Handle, attribute, value, sizeof(int));
+
+    public void ShowNear(Box anchor, Taskbar taskbar)
+    {
+        Show();
+        UpdateLayout();
+        Place(anchor, taskbar);
+        // Lần đặt đầu có thể chuyển sang màn hình khác DPI, làm kích thước đổi theo.
+        Dispatcher.BeginInvoke(() => { if (!isClosing) Place(anchor, taskbar); });
+        SizeChanged += (_, _) => { if (!isClosing) Place(anchor, taskbar); };
+        if (!isAlert) Activate();
+        if (!SystemParameters.ClientAreaAnimation) return;
+        var slide = new TranslateTransform();
+        Body.RenderTransform = slide;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+        Body.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
+    }
+
+    private void Place(Box anchor, Taskbar taskbar)
+    {
+        var size = Bounds;
+        var (x, y) = Placement.Flyout(anchor, taskbar.Bounds, taskbar.Monitor, size.Width, size.Height, taskbar.Scale);
+        Native.SetWindowPos(Handle, 0, x, y, 0, 0, Native.SwpNoSize | Native.SwpNoZOrder | Native.SwpNoActivate);
+    }
+}

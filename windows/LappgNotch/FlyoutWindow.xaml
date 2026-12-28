@@ -1,0 +1,102 @@
+<Window x:ClassModifier="internal" x:Class="LappgNotch.FlyoutWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="clr-namespace:LappgNotch"
+        Title="LappgNotch" Width="380" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" UseLayoutRounding="True">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="0" GlassFrameThickness="-1" ResizeBorderThickness="0" CornerRadius="0" />
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Shown" />
+    <DataTemplate x:Key="Bars">
+      <ItemsControl ItemsSource="{Binding}" Height="28" Margin="0,8,0,0">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Height="{Binding Mode=OneWay}" VerticalAlignment="Bottom" Margin="0,0,1,0" CornerRadius="1"
+                    Background="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl, AncestorLevel=1}}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DataTemplate>
+    <DataTemplate x:Key="Steps">
+      <ItemsControl ItemsSource="{Binding Steps, Mode=OneWay}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate><Border Height="4" Margin="0,10,3,0" CornerRadius="2" Background="{Binding Mode=OneWay}" /></DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DataTemplate>
+  </Window.Resources>
+  <Border Background="{DynamicResource Panel}">
+    <Grid x:Name="Body" Margin="12">
+      <StackPanel x:Name="Dashboard">
+        <Border Background="{Binding First.Card, Mode=OneWay}" CornerRadius="6" Padding="14,12">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock Style="{StaticResource Glyph}" FontSize="18" Width="24" Text="{Binding First.Glyph, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
+              <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding First.Status, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
+              <TextBlock Margin="8,0" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding First.Project, Mode=OneWay}" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource Subtle}" Margin="32,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding First.Detail, Mode=OneWay}" />
+            <ContentControl Margin="32,0,0,0" Focusable="False" Content="{Binding First, Mode=OneWay}" ContentTemplate="{StaticResource Steps}" />
+          </StackPanel>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Others, Mode=OneWay}" Margin="14,4,14,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <DockPanel Margin="0,8,0,0">
+                <TextBlock Style="{StaticResource Glyph}" Width="24" Text="{Binding Glyph, Mode=OneWay}" Foreground="{Binding Brush, Mode=OneWay}" />
+                <TextBlock DockPanel.Dock="Right" Margin="8,0,0,0" FontWeight="SemiBold" Text="{Binding Status, Mode=OneWay}" Foreground="{Binding Brush, Mode=OneWay}" />
+                <TextBlock Margin="8,0,6,0" FontWeight="SemiBold" Text="{Binding Project, Mode=OneWay}" />
+                <TextBlock Margin="0,0,6,0" Foreground="{Binding Brush, Mode=OneWay}" Text="{Binding Badge, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" Text="{Binding Detail, Mode=OneWay}" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Height="1" Margin="0,14,0,12" Background="{DynamicResource Line}" />
+        <UniformGrid Rows="1" Margin="6,0">
+          <StackPanel Margin="0,0,12,0">
+            <DockPanel><TextBlock DockPanel.Dock="Right" Text="CPU" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+              <TextBlock Text="{Binding CpuText, Mode=OneWay}" FontSize="22" FontWeight="SemiBold" /></DockPanel>
+            <ContentControl Focusable="False" Tag="{x:Static app:Palette.Cpu}" Content="{Binding CpuHistory, Mode=OneWay}" ContentTemplate="{StaticResource Bars}" />
+          </StackPanel>
+          <StackPanel Margin="6,0">
+            <DockPanel><TextBlock DockPanel.Dock="Right" Text="GPU" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+              <TextBlock Text="{Binding GpuText, Mode=OneWay}" FontSize="22" FontWeight="SemiBold" /></DockPanel>
+            <ContentControl Focusable="False" Tag="{x:Static app:Palette.Gpu}" Content="{Binding GpuHistory, Mode=OneWay}" ContentTemplate="{StaticResource Bars}" />
+          </StackPanel>
+          <StackPanel Margin="12,0,0,0">
+            <DockPanel><TextBlock DockPanel.Dock="Right" Text="RAM" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+              <TextBlock Text="{Binding MemoryText, Mode=OneWay}" FontSize="22" FontWeight="SemiBold" /></DockPanel>
+            <ContentControl Focusable="False" Tag="{x:Static app:Palette.Memory}" Content="{Binding MemoryHistory, Mode=OneWay}" ContentTemplate="{StaticResource Bars}" />
+          </StackPanel>
+        </UniformGrid>
+        <Border Height="1" Margin="0,12,0,10" Background="{DynamicResource Line}" />
+        <DockPanel Margin="6,0" LastChildFill="False">
+          <TextBlock Style="{StaticResource Subtle}" Text="{Binding DownText, Mode=OneWay}" />
+          <TextBlock Style="{StaticResource Subtle}" Margin="14,0,0,0" Text="{Binding UpText, Mode=OneWay}" />
+          <TextBlock Style="{StaticResource Subtle}" DockPanel.Dock="Right" Text="{Binding BatteryText, Mode=OneWay}" />
+        </DockPanel>
+      </StackPanel>
+      <StackPanel x:Name="Notice" Visibility="Collapsed">
+        <DockPanel Margin="4,2,4,12">
+          <TextBlock Style="{StaticResource Glyph}" FontSize="24" Width="36" Text="{Binding Alert.Glyph, Mode=OneWay}" Foreground="{Binding Alert.Brush, Mode=OneWay}" />
+          <StackPanel Margin="10,0,0,0">
+            <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding AlertTitle, Mode=OneWay}" />
+            <DockPanel Margin="0,2,0,0">
+              <TextBlock FontWeight="SemiBold" Margin="0,0,8,0" Text="{Binding Alert.Project, Mode=OneWay}" />
+              <TextBlock Style="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" Text="{Binding Alert.Detail, Mode=OneWay}" />
+            </DockPanel>
+          </StackPanel>
+        </DockPanel>
+        <UniformGrid Rows="1">
+          <Button x:Name="OpenSession" Style="{StaticResource Flat}" Background="{DynamicResource Button}" Height="32" Margin="0,0,4,0" HorizontalContentAlignment="Center">
+            <TextBlock Text="Mở cuộc trò chuyện" /></Button>
+          <Button x:Name="Dismiss" Style="{StaticResource Flat}" Background="{DynamicResource Button}" Height="32" Margin="4,0,0,0" HorizontalContentAlignment="Center">
+            <TextBlock Text="Đóng" /></Button>
+        </UniformGrid>
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>
