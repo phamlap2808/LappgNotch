@@ -79,7 +79,9 @@ internal sealed class SelfTest(App app, string folder)
             foreach (var explorer in Process.GetProcessesByName("explorer")) explorer.Kill();
             for (var i = 0; i < 20 && Native.FindWindow("Shell_TrayWnd", null) == 0; i++) await Task.Delay(500);
             if (Native.FindWindow("Shell_TrayWnd", null) == 0) Process.Start("explorer.exe");
-            await Task.Delay(8000);
+            await WaitFor(() => app.Strip is { IsVisible: true }, 45);
+            Check("đợi thanh tác vụ vẽ xong rồi thanh nhỏ mới hiện", app.Strip?.IsVisible != true || app.Occupied is not null, $"{app.Occupied}");
+            await Task.Delay(2000);
             CheckStrip("sau khi Explorer khởi động lại");
             Capture("explorer-restarted");
         }

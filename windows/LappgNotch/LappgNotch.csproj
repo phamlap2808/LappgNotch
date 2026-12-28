@@ -9,11 +9,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>LappgNotch.Program</StartupObject>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <EmbeddedResource Include="Hermes/plugin.py;Hermes/plugin.yaml" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

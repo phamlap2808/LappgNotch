@@ -19,6 +19,7 @@ public partial class App : Application
     private DispatcherTimer? alertTimer;
     private long flyoutClosedAt;
     private int? occupied;
+    private long stripCreatedAt;
     private bool isReadingButtons;
     private readonly SessionStore store = new();
     private readonly List<SessionAlert> alerts = [];
@@ -109,7 +110,8 @@ public partial class App : Application
         replaces.CheckedChanged += (_, _) => ReplacesToasts = replaces.Checked;
         menu.Items.Add(replaces);
         menu.Items.Add("Thoát LappgNotch", null, (_, _) => Shutdown());
-        tray = new() { Icon = System.Drawing.SystemIcons.Application, Text = "LappgNotch", ContextMenuStrip = menu, Visible = true };
+        using var icon = typeof(App).Assembly.GetManifestResourceStream("app.ico")!;
+        tray = new() { Icon = new System.Drawing.Icon(icon, Forms.SystemInformation.SmallIconSize), Text = "LappgNotch", ContextMenuStrip = menu, Visible = true };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) TogglePanel(); };
     }
 
@@ -127,17 +129,25 @@ public partial class App : Application
         if (strip is null)
         {
             strip = new StripWindow(model, taskbar.Handle);
+            occupied = null;
+            stripCreatedAt = Environment.TickCount64;
             strip.Clicked += TogglePanel;
             strip.Show();
         }
-        strip.Follow(taskbar, occupied);
+        // Explorer vừa chạy lại thì thanh tác vụ còn trống: đợi nó vẽ xong nút, quá lâu thì cứ hiện.
+        var isReady = occupied is not null || Environment.TickCount64 - stripCreatedAt > 20_000;
+        strip.Follow(isReady ? taskbar : taskbar with { IsCovered = true }, occupied);
     }
 
     private async void ReadButtons()
     {
         if (isReadingButtons || Taskbar.Read() is not { } taskbar) return;
         isReadingButtons = true;
-        try { occupied = await Task.Run(() => TaskbarButtons.RightEdge(taskbar)); }
+        try
+        {
+            var edge = await Task.Run(() => TaskbarButtons.RightEdge(taskbar));
+            if (strip?.TaskbarHandle == taskbar.Handle) occupied = edge;
+        }
         finally { isReadingButtons = false; }
     }
 
