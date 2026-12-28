@@ -27,7 +27,7 @@ internal static class ProcessTree
             if (found.Window != 0) return found;
         }
         // Windows Terminal nhận phiên mở từ Start thì không phải tiến trình cha.
-        return front != 0 && Describe((int)frontProcess) is { App: "WindowsTerminal" } terminal ? (front, terminal.App) : default;
+        return front != 0 && Describe((int)frontProcess) is { App: "WindowsTerminal" } terminal ? (front, terminal.App) : (0, "");
     }
 
     private static (nint Window, string App)? Describe(int id)

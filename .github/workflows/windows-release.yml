@@ -1,6 +1,6 @@
 name: Windows release
 
-# Đóng gói bản Windows từ main rồi tự kiểm tra đúng tệp sẽ phát hành. Máy ARM chạy được cả bản x64.
+# Đóng gói bản Windows rồi tự kiểm tra đúng tệp sẽ phát hành. Máy ARM chạy được cả bản x64.
 on:
   push:
     paths: [".github/workflows/windows-release.yml"]
