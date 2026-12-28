@@ -78,7 +78,7 @@ internal sealed class SelfTest(App app, string folder)
         var box = app.Strip?.Bounds ?? default;
         var detail = $"thanh nhỏ {box}, thanh tác vụ {taskbar.Bounds}, khay {taskbar.Tray}, tỉ lệ {taskbar.Scale}";
         Check($"thanh nhỏ nằm trong thanh tác vụ {when}", app.Strip is { IsVisible: true } && box.Width > 0
-            && box.Left >= taskbar.Bounds.Left && box.Right <= (taskbar.Tray?.Left ?? taskbar.Bounds.Right)
+            && box.Left >= taskbar.Bounds.Left && box.Right <= (taskbar.Tray is { Width: > 0 } tray ? tray.Left : taskbar.Bounds.Right)
             && box.Top >= taskbar.Bounds.Top && box.Bottom <= taskbar.Bounds.Bottom, detail);
         CheckOnTop($"thanh nhỏ không bị che {when}", box, app.Strip?.Handle ?? 0);
     }
@@ -96,7 +96,16 @@ internal sealed class SelfTest(App app, string folder)
     {
         var (x, y) = ((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2);
         var hit = Native.GetAncestor(Native.WindowFromPoint((long)y << 32 | (uint)x), 2);
-        Check(name, handle != 0 && hit == handle, $"cửa sổ tại tâm {hit:X}, của app {handle:X}");
+        Check(name, handle != 0 && hit == handle, hit == handle ? $"{handle:X}" : $"bị che bởi {Describe(hit)}");
+    }
+
+    private static unsafe string Describe(nint window)
+    {
+        var name = stackalloc char[128];
+        var length = Native.GetClassName(window, name, 128);
+        Native.GetWindowThreadProcessId(window, out var id);
+        using var process = Process.GetProcessById((int)id);
+        return $"{process.ProcessName}, lớp {new string(name, 0, length)}";
     }
 
     private static void SetLightTheme(bool isLight)

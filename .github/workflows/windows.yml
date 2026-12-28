@@ -23,6 +23,19 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet test Tests
       - run: dotnet publish LappgNotch -c Release -o publish
+      # Máy ảo mới còn dừng ở màn hình thiết lập lần đầu, phủ kín màn hình nền.
+      - name: Skip the first-run screen
+        shell: pwsh
+        run: |
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          Get-Process | Where-Object MainWindowTitle | Select-Object Name, MainWindowTitle | Out-String
+          Stop-Process -Name WWAHost, UserOOBEBroker, WebExperienceHostApp, CloudExperienceHost* -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+          Start-Sleep 5
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+          Start-Sleep 10
+          exit 0
       - name: Self-test on the real taskbar
         shell: pwsh
         run: |

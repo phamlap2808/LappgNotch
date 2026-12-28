@@ -47,6 +47,8 @@ internal static unsafe partial class Native
     [LibraryImport("user32", EntryPoint = "GetWindowLongPtrW")] public static partial nint GetWindowLongPtr(nint window, int index);
     [LibraryImport("user32", EntryPoint = "SetWindowLongPtrW")] public static partial nint SetWindowLongPtr(nint window, int index, nint value);
     [LibraryImport("user32")] public static partial nint WindowFromPoint(long point);
+    [LibraryImport("user32", EntryPoint = "GetClassNameW")] public static partial int GetClassName(nint window, char* name, int length);
+    [LibraryImport("user32")] public static partial uint GetWindowThreadProcessId(nint window, out uint process);
     [LibraryImport("user32")] public static partial nint GetAncestor(nint window, uint flags);
     [LibraryImport("user32", EntryPoint = "SendMessageTimeoutW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint SendMessageTimeout(nint window, uint message, nint wParam, string lParam, uint flags, uint timeout, out nint result);
