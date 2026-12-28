@@ -21,7 +21,7 @@ public partial class App : Application
     private int? occupied;
     private bool isReadingButtons;
     private readonly SessionStore store = new();
-    private readonly Queue<SessionAlert> alerts = new();
+    private readonly List<SessionAlert> alerts = [];
     private readonly CancellationTokenSource stop = new();
     private readonly HookInstaller claude = new(HookInstaller.DefaultPath, Environment.ProcessPath!);
     private readonly HermesInstaller hermes = new(HermesInstaller.DefaultHome);
@@ -167,7 +167,9 @@ public partial class App : Application
             return;
         }
         // Lần đầu gặp một app phải dò danh sách app; quá lâu thì hiện trước, biểu tượng tới sau.
-        await Task.WhenAny(AppLookup.Prepare(toast.App), Task.Delay(400));
+        var icon = AppLookup.Prepare(toast.App);
+        await Task.WhenAny(icon, Task.Delay(400));
+        if (!icon.IsCompleted) _ = icon.ContinueWith(_ => Dispatcher.BeginInvoke(model.Refresh), TaskScheduler.Default);
         model.Show(toast);
         if (flyout is not null || toasts?.Current != toast) return;
         Open(FlyoutKind.Toast);
@@ -208,8 +210,12 @@ public partial class App : Application
     private void Enqueue(SessionAlert alert)
     {
         model.Record(alert);
-        alerts.Enqueue(alert);
-        if (flyout is { Kind: FlyoutKind.Toast }) flyout.Close(); // trợ lý được ưu tiên; toast vẫn còn trong lịch sử
+        // Tin mới của cùng phiên thay cho tin cũ chưa kịp hiện.
+        alerts.RemoveAll(old => old.SessionId == alert.SessionId && old.Kind != AlertKind.NeedsInput);
+        alerts.Add(alert);
+        var isUrgent = alert.Kind == AlertKind.NeedsInput && model.Alert?.Kind != AlertKind.NeedsInput;
+        // Trợ lý được ưu tiên hơn toast, và việc chờ bạn hơn tin báo xong; tin bị thay vẫn còn trong lịch sử.
+        if (flyout is { Kind: FlyoutKind.Toast } || flyout is { Kind: FlyoutKind.Alert } && isUrgent) flyout.Close();
         else ShowNextAlert();
     }
 
@@ -218,9 +224,11 @@ public partial class App : Application
         // Bảng đang mở thì người dùng đã thấy phiên và số chưa đọc ở đó.
         if (flyout is { Kind: FlyoutKind.Dashboard }) { alerts.Clear(); return; }
         if (flyout is not null) return;
-        while (alerts.TryDequeue(out var alert))
+        alerts.RemoveAll(IsAnswered);
+        if (IsFullScreen()) alerts.Clear();
+        if ((alerts.Find(alert => alert.Kind == AlertKind.NeedsInput) ?? alerts.FirstOrDefault()) is { } alert)
         {
-            if (IsAnswered(alert) || IsFullScreen()) continue;
+            alerts.Remove(alert);
             model.Show(alert);
             Open(FlyoutKind.Alert);
             var isUrgent = alert.Kind is AlertKind.NeedsInput or AlertKind.Failed;
@@ -230,14 +238,19 @@ public partial class App : Application
             {
                 if (flyout is { IsMouseOver: false }) flyout.Close(); // đang rê chuột đọc thì hỏi lại ở nhịp sau
             }, Dispatcher);
-            return;
         }
+    }
+
+    internal void CloseAlerts()
+    {
+        alerts.Clear();
+        flyout?.Close();
     }
 
     /// <summary>Đang chơi game, xem phim hay trình chiếu toàn màn hình: chỉ ghi vào lịch sử.</summary>
     private static bool IsFullScreen() => Native.SHQueryUserNotificationState(out var state) == 0 && state is (2 or 3 or 4);
 
-    private static void OpenOrigin(Origin origin)
+    internal static void OpenOrigin(Origin origin)
     {
         if (origin.Link is { } link)
         {

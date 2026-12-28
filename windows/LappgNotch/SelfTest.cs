@@ -38,6 +38,9 @@ internal sealed class SelfTest(App app, string folder)
 
             await CheckToasts();
             await CheckHook();
+            await CheckConsoleWindow();
+            await CheckClaude();
+            await CheckHermes();
 
             foreach (var isLight in new[] { false, true })
             {
@@ -45,7 +48,7 @@ internal sealed class SelfTest(App app, string folder)
                 SetLightTheme(isLight);
                 await Task.Delay(3000);
                 await SendSamples();
-                app.Flyout?.Close();
+                app.CloseAlerts();
                 await Task.Delay(500);
                 app.TogglePanel();
                 await Task.Delay(1500);
@@ -61,6 +64,7 @@ internal sealed class SelfTest(App app, string folder)
                 await Task.Delay(500);
                 await Send(("hook_event_name", "PermissionRequest"), ("session_id", "a"), ("tool_name", "Bash"));
                 await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Alert);
+                Check($"yêu cầu cấp quyền hiện ngay {name}", app.Model.Alert?.Kind == AlertKind.NeedsInput, $"{app.Model.Alert?.Title}");
                 await Task.Delay(1000);
                 CheckFlyout($"thông báo {name}");
                 Capture($"{name}-alert");
@@ -98,7 +102,7 @@ internal sealed class SelfTest(App app, string folder)
 
         SendToast("Tối nay họp", "7 giờ ở phòng lớn, nhớ mang bản thiết kế");
         await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Toast);
-        await Task.Delay(700);
+        await Task.Delay(1500);
         Check("toast hiện trong app", app.Flyout?.Kind == FlyoutKind.Toast && app.Model.Toast is { Title: "Tối nay họp" }, $"{app.Model.Toast}");
         Check("toast có biểu tượng app", app.Model.ToastIcon is not null, $"{app.Model.Toast?.App}");
         Check("banner của Windows bị dời đi", ToastLeft() is < -1000, $"x = {ToastLeft()}");
@@ -122,10 +126,14 @@ internal sealed class SelfTest(App app, string folder)
         await Task.Delay(7000);
     }
 
+    // MARK: Claude và Hermes
+
+    private static readonly string Exe = Environment.ProcessPath!;
+
     /// <summary>Gửi một sự kiện đúng cách Claude Code làm: chạy LappgNotch.exe --hook và đưa JSON vào stdin.</summary>
     private static async Task<(int Code, string Output, long Time)> Send(params (string Key, object Value)[] fields)
     {
-        var start = new ProcessStartInfo(Environment.ProcessPath!, HookInstaller.Argument)
+        var start = new ProcessStartInfo(Exe, HookInstaller.Argument)
         {
             RedirectStandardInput = true, RedirectStandardOutput = true, StandardInputEncoding = new System.Text.UTF8Encoding(false),
         };
@@ -162,6 +170,76 @@ internal sealed class SelfTest(App app, string folder)
         await Send(("hook_event_name", "SessionEnd"), ("session_id", "t"));
         await WaitFor(() => app.Model.Sessions.All(session => session.Id != "t"), 3);
         Check("SessionEnd gỡ phiên", app.Model.Sessions.All(session => session.Id != "t"), "");
+    }
+
+    /// <summary>Phiên chạy trong cửa sổ dòng lệnh: phải tìm ra đúng cửa sổ đó.</summary>
+    private async Task CheckConsoleWindow()
+    {
+        var script = $"'{{\"hook_event_name\":\"UserPromptSubmit\",\"session_id\":\"w\",\"prompt\":\"x\"}}' | & '{Exe}' {HookInstaller.Argument} | Out-Null; Start-Sleep 12";
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        using var console = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -EncodedCommand {encoded}") { UseShellExecute = true });
+        await WaitFor(() => app.Model.Sessions.Any(session => session.Id == "w"), 10);
+        var origin = app.Model.Sessions.FirstOrDefault(session => session.Id == "w")?.Origin;
+        Check("tìm được cửa sổ dòng lệnh của phiên", origin is { Window: not 0 }, origin is null ? "không thấy" : Describe(origin.Window));
+        if (origin is not null)
+        {
+            App.OpenOrigin(origin);
+            await Task.Delay(500);
+            log.Add($"cửa sổ ở trước sau khi mở phiên: {Describe(Native.GetForegroundWindow())}");
+        }
+        console?.Kill(entireProcessTree: true);
+        await Send(("hook_event_name", "SessionEnd"), ("session_id", "w"));
+    }
+
+    /// <summary>Claude Code thật, gọi tới một máy chủ không tồn tại: đủ để thấy lượt bắt đầu và dừng vì lỗi.</summary>
+    private async Task CheckClaude()
+    {
+        app.Connect(Agent.Claude, true);
+        Check("cài hook Claude", app.Model.IsClaudeConnected, HookInstaller.DefaultPath);
+        if (Environment.GetEnvironmentVariable("LAPPG_TEST_CLAUDE") is null) { log.Add("bỏ qua Claude Code thật"); return; }
+        var before = app.Model.HistoryItems.Count;
+        var output = await Command("claude -p \"Xin chào\"", 60, ("ANTHROPIC_BASE_URL", "http://127.0.0.1:9"), ("ANTHROPIC_API_KEY", "test"), ("CLAUDE_CODE_MAX_RETRIES", "0"));
+        await Task.Delay(1000);
+        var alerts = app.Model.HistoryItems.Take(app.Model.HistoryItems.Count - before).Select(item => item.Title).ToList();
+        Check("Claude Code thật báo về app", alerts.Any(title => title.StartsWith("Claude ")), $"{string.Join("; ", alerts)} | {output}");
+        app.CloseAlerts();
+        app.Connect(Agent.Claude, false);
+        Check("gỡ hook Claude", !app.Model.IsClaudeConnected, "");
+    }
+
+    /// <summary>Hermes thật với model giả ở cổng 8931.</summary>
+    private async Task CheckHermes()
+    {
+        if (Environment.GetEnvironmentVariable("LAPPG_TEST_HERMES") is null) { log.Add("bỏ qua Hermes thật"); return; }
+        Check("tìm thấy lệnh hermes", app.Model.HasHermes, HermesInstaller.DefaultHome);
+        app.Connect(Agent.Hermes, true);
+        await WaitFor(() => app.Model.IsHermesConnected || app.Model.ConnectionError is not null, 90);
+        Check("cài plugin Hermes", app.Model.IsHermesConnected, $"{app.Model.ConnectionError}");
+        var before = app.Model.HistoryItems.Count;
+        var output = await Command("hermes chat -q \"Viet plugin\"", 90);
+        await Task.Delay(1000);
+        var alerts = app.Model.HistoryItems.Take(app.Model.HistoryItems.Count - before).Select(item => $"{item.App}: {item.Title}").ToList();
+        Check("Hermes thật báo về app", alerts.Any(title => title.Contains("Hermes đã xong")), $"{string.Join("; ", alerts)} | {output}");
+        app.Flyout?.Close();
+    }
+
+    private static async Task<string> Command(string command, int seconds, params (string Key, string Value)[] environment)
+    {
+        var start = new ProcessStartInfo("cmd.exe", $"/d /c {command}")
+        {
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8,
+        };
+        foreach (var (key, value) in environment) start.Environment[key] = value;
+        using var process = Process.Start(start)!;
+        process.StandardInput.Close();
+        var output = process.StandardOutput.ReadToEndAsync();
+        var errors = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException) { process.Kill(entireProcessTree: true); return $"quá {seconds} giây"; }
+        var text = (await output + " " + await errors).ReplaceLineEndings(" ");
+        return $"mã {process.ExitCode}: {(text.Length > 600 ? text[^600..] : text)}";
     }
 
     private int? ToastLeft() => app.Toasts is { Window: not 0 and var window } && Native.GetWindowRect(window, out var box) ? box.Left : null;

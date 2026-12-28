@@ -118,7 +118,7 @@ internal sealed class HookInstaller(string path, string executable)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // Nhiều người symlink dotfiles; ghi vào tệp thật để không phá liên kết.
-        var target = File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
+        var target = (File.Exists(path) ? File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName : null) ?? path;
         if (File.Exists(target)) File.Copy(target, $"{path}.lappgnotch-{DateTime.Now:yyyyMMdd-HHmmss}.bak", overwrite: true);
         var temporary = target + ".lappgnotch.tmp";
         File.WriteAllText(temporary, settings.ToJsonString(Output) + Environment.NewLine, new UTF8Encoding(false));

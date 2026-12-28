@@ -12,7 +12,7 @@ jobs:
   build:
     # Windows 11 thật (không phải Windows Server) để kiểm tra đúng thanh tác vụ của người dùng.
     runs-on: windows-11-arm
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: windows
@@ -41,11 +41,34 @@ jobs:
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep 2
           exit 0
-      - name: Self-test on the real taskbar
+      - name: Install Claude Code
+        shell: pwsh
+        run: npm install -g @anthropic-ai/claude-code; claude --version
+      # Hermes thật với model giả; cài hỏng thì vẫn kiểm tra phần còn lại.
+      - name: Install Hermes Agent
+        id: hermes
+        continue-on-error: true
+        timeout-minutes: 14
         shell: pwsh
         run: |
+          Invoke-WebRequest https://hermesagent.com/install.ps1 -OutFile $env:RUNNER_TEMP\install.ps1
+          powershell -ExecutionPolicy Bypass -File $env:RUNNER_TEMP\install.ps1 -NonInteractive -NoGatewayService -SkipBrowser -SkipComputerUse
+          $home2 = "$env:LOCALAPPDATA\hermes"
+          Get-ChildItem $home2, $home2\bin | Select-Object FullName | Out-String
+          "model:`n  default: fake`n  provider: custom`n  base_url: http://127.0.0.1:8931/v1`n  api_key: test`n" | Set-Content $home2\config.yaml
+          & (Get-ChildItem $home2\bin\hermes.* | Select-Object -First 1).FullName --version
+          "$home2\bin" >> $env:GITHUB_PATH
+      - name: Self-test on the real taskbar
+        shell: pwsh
+        env:
+          LAPPG_TEST_CLAUDE: 1
+        run: |
+          if ('${{ steps.hermes.outcome }}' -eq 'success') {
+            $env:LAPPG_TEST_HERMES = 1
+            Start-Process python -ArgumentList 'Tests/fake_model.py' -WindowStyle Hidden
+          }
           $app = Start-Process publish/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots" -PassThru
-          if (-not $app.WaitForExit(200000)) { $app.Kill(); Write-Error 'Self-test timed out' }
+          if (-not $app.WaitForExit(480000)) { $app.Kill(); Write-Error 'Self-test timed out' }
           if (Test-Path shots/report.txt) { Get-Content shots/report.txt }
           else {
             Write-Host "No report, exit code $($app.ExitCode)"

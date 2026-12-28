@@ -184,6 +184,8 @@ internal sealed class AppModel : INotifyPropertyChanged
     public void MarkHistoryRead() { if (HasUnread) { history.MarkRead(); Changed(); } }
     public void ClearHistory() { history.Clear(); Changed(); }
 
+    public void Refresh() => Changed();
+
     /// <summary>Màu chữ phụ thuộc giao diện sáng/tối nên phải đọc lại.</summary>
     public void ThemeChanged()
     {

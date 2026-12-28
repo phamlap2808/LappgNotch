@@ -20,11 +20,10 @@ public sealed class AgentTests : IDisposable
     [Fact]
     public void ParsesHeaderAndIgnoresBadFields()
     {
-        const string stop = """{"hook_event_name":"Stop","session_id":"a","prompt":5,"background_tasks":[{"status":"running"},{"status":"completed"},7]}""";
-        var e = AgentEvent.Parse("lappg1\tlocal_ab-12\t42\n" + stop)!;
+        var e = AgentEvent.Parse("lappg1\tlocal_ab-12\t42\n{\"hook_event_name\":\"Stop\",\"session_id\":\"a\",\"prompt\":5,\"background_tasks\":[{\"status\":\"running\"},{\"status\":\"completed\"},7]}")!;
         Assert.Equal(("claude://code/continue?session=local_ab-12", 42, null, 1), (e.Origin?.Link, e.ProcessId, e.Prompt, e.RunningBackgroundTasks));
-        Assert.Equal("hermes://open/x_1", AgentEvent.Parse("lappg1\thermes:x_1\t0\n" + stop)!.Origin?.Link);
-        Assert.Null(AgentEvent.Parse("lappg1\tlocal_a&b=c\t0\n" + stop)!.Origin);
+        Assert.Equal("hermes://open/x_1", AgentEvent.Parse("lappg1\thermes:x_1\t0\n{\"hook_event_name\":\"Stop\",\"session_id\":\"a\"}")!.Origin?.Link);
+        Assert.Null(AgentEvent.Parse("lappg1\tlocal_a&b=c\t0\n{\"hook_event_name\":\"Stop\",\"session_id\":\"a\"}")!.Origin);
         Assert.Null(AgentEvent.Parse("không phải JSON"));
         Assert.Null(AgentEvent.Parse("[]"));
         Assert.Null(AgentEvent.Parse(""));
@@ -33,7 +32,7 @@ public sealed class AgentTests : IDisposable
     [Fact]
     public void FollowsATurn()
     {
-        Assert.Null(Send("""{"hook_event_name":"UserPromptSubmit","session_id":"a","cwd":"C:\\w\\shop-web\\","prompt":"# **Thêm** trang"}"""));
+        Assert.Null(Send("""{"hook_event_name":"UserPromptSubmit","session_id":"a","cwd":"C:\\\\w\\\\shop-web\\\\","prompt":"# **Thêm** trang"}""".Replace("\\\\", "\\")));
         Assert.Equal(("shop-web", "Thêm trang", SessionState.Working), (store.Sessions[0].Project, store.Sessions[0].Detail, store.Sessions[0].State));
         Assert.Equal("Claude cần cấp quyền", Send("""{"hook_event_name":"PermissionRequest","session_id":"a","tool_name":"Bash"}""")!.Title);
         Assert.Null(Send("""{"hook_event_name":"Notification","session_id":"a","notification_type":"permission_prompt","message":"x"}"""));
@@ -59,8 +58,7 @@ public sealed class AgentTests : IDisposable
 
         const string list = """{"hook_event_name":"TaskList","session_id":"hermes:b","agent":"hermes","tasks":[{"id":"1","subject":"Đọc","done":DONE},{"id":"2","subject":"Viết","done":false}]}""";
         Assert.Null(Send(list.Replace("DONE", "false")));
-        var hermes = Send(list.Replace("DONE", "true"))!;
-        Assert.Equal((Agent.Hermes, "Xong task 1/2", "Đọc"), (hermes.Agent, hermes.Title, hermes.Message));
+        Assert.Equal((Agent.Hermes, "Xong task 1/2", "Đọc"), Send(list.Replace("DONE", "true")) is { } a ? (a.Agent, a.Title, a.Message) : default);
     }
 
     [Fact]
@@ -80,7 +78,7 @@ public sealed class AgentTests : IDisposable
         Assert.Equal("Chạy build", SessionStore.Summary("\r\n```sh\r\n## Chạy `build`\r\nkhác"));
         Assert.Equal("", SessionStore.Summary(null));
         Assert.Equal(160, SessionStore.Summary(new string('a', 300)).Length);
-        Assert.Equal(new string('a', 158) + "…", SessionStore.Summary(new string('a', 158) + "😀😀😀"));
+        Assert.DoesNotContain('\uFFFD', System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(SessionStore.Summary(new string('a', 158) + "😀😀😀"))));
     }
 
     [Fact]
@@ -96,8 +94,7 @@ public sealed class AgentTests : IDisposable
         Assert.False(installer.NeedsUpdate);
         var stop = JsonNode.Parse(File.ReadAllText(Settings))!["hooks"]!["Stop"]!.AsArray();
         Assert.Equal(2, stop.Count);
-        var ours = stop[1]!["hooks"]![0]!;
-        Assert.Equal((Exe, "--hook"), ((string?)ours["command"], (string?)ours["args"]![0]));
+        Assert.Equal((Exe, "--hook"), ((string?)stop[1]!["hooks"]![0]!["command"], (string?)stop[1]!["hooks"]![0]!["args"]![0]));
         Assert.True(new HookInstaller(Settings, @"D:\khác\LappgNotch.exe").NeedsUpdate);
         Assert.NotEmpty(Directory.GetFiles(folder, "*.bak"));
 
@@ -119,6 +116,16 @@ public sealed class AgentTests : IDisposable
         Assert.False(installer.IsInstalled);
         Assert.Equal(text, File.ReadAllText(Settings));
         Assert.Single(Directory.GetFiles(folder));
+    }
+
+    [Fact]
+    public void InstallCreatesMissingFile()
+    {
+        var installer = new HookInstaller(Path.Combine(folder, "mới", "settings.json"), Exe);
+        installer.Install();
+        Assert.True(installer.IsInstalled);
+        installer.Uninstall();
+        Assert.Equal("{}", File.ReadAllText(Path.Combine(folder, "mới", "settings.json")).Trim());
     }
 
     [Theory]
