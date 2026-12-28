@@ -34,9 +34,7 @@
   </Window.Resources>
   <!-- Khung và bóng tự vẽ: bo góc giống nhau trên mọi máy, kể cả máy ảo không có hiệu ứng của Windows. -->
   <Grid x:Name="Body" Margin="20">
-    <Border CornerRadius="14" Background="{DynamicResource Panel}">
-      <Border.Effect><DropShadowEffect BlurRadius="20" ShadowDepth="4" Direction="270" Opacity="0.34" /></Border.Effect>
-    </Border>
+    <app:Shadow IsHitTestVisible="False" />
     <Border CornerRadius="14" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
       <Grid Margin="15">
         <StackPanel x:Name="Dashboard">
@@ -60,14 +58,13 @@
               <TextBlock Style="{StaticResource Subtle}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="290" LineHeight="18"
                          Text="Muốn thấy cả thông báo của app khác, bật “Thay thông báo của Windows” ở biểu tượng LappgNotch trong khay hệ thống." />
             </StackPanel>
-            <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False">
-              <!-- Mờ dần ở đáy để biết còn cuộn được. -->
-              <ScrollViewer.OpacityMask>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0.9" Color="Black" /><GradientStop Offset="1" Color="Transparent" /></LinearGradientBrush>
-              </ScrollViewer.OpacityMask>
-              <ItemsControl x:Name="HistoryList" ItemsSource="{Binding HistoryItems, Mode=OneWay}" Padding="0,0,0,28">
+              <ItemsControl x:Name="HistoryList" ItemsSource="{Binding HistoryItems, Mode=OneWay}" Focusable="False"
+                            VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Margin="0,0,0,24" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.Template>
-                  <ControlTemplate TargetType="ItemsControl"><ItemsPresenter Margin="{TemplateBinding Padding}" /></ControlTemplate>
+                  <ControlTemplate TargetType="ItemsControl">
+                    <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Hidden" Focusable="False"><ItemsPresenter /></ScrollViewer>
+                  </ControlTemplate>
                 </ItemsControl.Template>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
@@ -105,7 +102,8 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </ScrollViewer>
+            <!-- Mờ dần ở đáy để biết còn cuộn được. -->
+            <Border Height="32" VerticalAlignment="Bottom" IsHitTestVisible="False" Background="{DynamicResource Fade}" />
           </Grid>
 
           <StackPanel x:Name="OverviewPage">

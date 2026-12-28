@@ -4,13 +4,14 @@
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
+using System.Threading.Channels;
 
 namespace LappgNotch;
 
 /// <summary>Kênh nội bộ giữa hook và app. Chỉ tài khoản đang đăng nhập mở được.</summary>
 internal static class HookPipe
 {
-    private const int Listeners = 4, MaxBytes = 16 << 20;
+    private const int MaxBytes = 16 << 20;
 
     public static string Name => $"LappgNotch-{Environment.GetEnvironmentVariable("USERNAME")?.ToLowerInvariant()}";
 
@@ -37,32 +38,54 @@ internal static class HookPipe
         return 0;
     }
 
-    /// <summary>Nghe tới khi app thoát. `received` được gọi trên luồng nền.</summary>
+    /// <summary>
+    /// Nghe tới khi app thoát. `received` được gọi trên luồng nền, theo đúng thứ tự các hook kết nối: mỗi lúc chỉ một pipe
+    /// chờ kết nối, còn việc đọc thì chạy song song để hook sau không phải đợi hook trước.
+    /// </summary>
     public static void Listen(Action<string> received, CancellationToken stop)
     {
-        for (var i = 0; i < Listeners; i++) _ = Task.Run(Loop, stop);
+        var queue = Channel.CreateUnbounded<Task<string?>>();
+        _ = Task.Run(Accept, stop);
+        _ = Task.Run(Deliver, stop);
 
-        async Task Loop()
+        async Task Accept()
         {
             while (!stop.IsCancellationRequested)
             {
                 try
                 {
                     // InOut vì Python mở pipe ở chế độ đọc và ghi.
-                    await using var pipe = new NamedPipeServerStream(Name, PipeDirection.InOut, Listeners, PipeTransmissionMode.Byte,
-                        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 1 << 16, 0);
-                    await pipe.WaitForConnectionAsync(stop);
-                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
-                    timeout.CancelAfter(TimeSpan.FromSeconds(3));
-                    var data = new MemoryStream();
-                    var buffer = new byte[1 << 16];
-                    int count;
-                    while ((count = await pipe.ReadAsync(buffer, timeout.Token)) > 0 && data.Length < MaxBytes) data.Write(buffer, 0, count);
-                    received(Encoding.UTF8.GetString(data.GetBuffer(), 0, (int)data.Length));
+                    var pipe = new NamedPipeServerStream(Name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+                        PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 1 << 16, 0);
+                    try { await pipe.WaitForConnectionAsync(stop); }
+                    catch { await pipe.DisposeAsync(); throw; }
+                    queue.Writer.TryWrite(Read(pipe));
                 }
                 catch (OperationCanceledException) { }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { await Task.Delay(1000, CancellationToken.None); }
             }
+        }
+
+        async Task Deliver()
+        {
+            await foreach (var message in queue.Reader.ReadAllAsync(stop))
+                if (await message is { } text) received(text);
+        }
+
+        async Task<string?> Read(NamedPipeServerStream pipe)
+        {
+            await using var _ = pipe;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            timeout.CancelAfter(TimeSpan.FromSeconds(3));
+            try
+            {
+                var data = new MemoryStream();
+                var buffer = new byte[1 << 16];
+                int count;
+                while ((count = await pipe.ReadAsync(buffer, timeout.Token)) > 0 && data.Length < MaxBytes) data.Write(buffer, 0, count);
+                return Encoding.UTF8.GetString(data.GetBuffer(), 0, (int)data.Length);
+            }
+            catch (Exception error) when (error is IOException or OperationCanceledException) { return null; }
         }
     }
 }

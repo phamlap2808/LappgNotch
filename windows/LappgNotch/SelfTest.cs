@@ -38,6 +38,7 @@ internal sealed class SelfTest(App app, string folder)
 
             await CheckToasts();
             await CheckHook();
+            await CheckOrder();
             await CheckConsoleWindow();
             await CheckClaude();
             await CheckHermesPlugin();
@@ -54,12 +55,14 @@ internal sealed class SelfTest(App app, string folder)
                 await Task.Delay(1500);
                 CheckFlyout($"bảng {name}");
                 Capture($"{name}-panel");
+                await MeasureCost($"bảng {name}");
                 app.Flyout?.ShowHistory(true);
                 await Task.Delay(700);
                 CheckFlyout($"lịch sử {name}");
                 Check($"lịch sử {name} có thông báo", app.Model.HistoryItems.Any(item => item.Title == "Tối nay họp") && !app.Model.HasUnread,
                     $"{app.Model.HistoryItems.Count} mục");
                 Capture($"{name}-history");
+                await MeasureCost($"lịch sử {name}");
                 app.TogglePanel();
                 await Task.Delay(500);
                 await Send(("hook_event_name", "PermissionRequest"), ("session_id", "a"), ("tool_name", "Bash"));
@@ -176,6 +179,37 @@ internal sealed class SelfTest(App app, string folder)
         await Send(("hook_event_name", "SessionEnd"), ("session_id", "t"));
         await WaitFor(() => app.Model.Sessions.All(session => session.Id != "t"), 3);
         Check("SessionEnd gỡ phiên", app.Model.Sessions.All(session => session.Id != "t"), "");
+    }
+
+    /// <summary>Các sự kiện sát nhau phải tới đúng thứ tự, nếu không sẽ sót báo "Xong task".</summary>
+    private async Task CheckOrder()
+    {
+        const int count = 15;
+        var before = app.Model.HistoryItems.Count;
+        for (var done = 0; done <= count; done++)
+        {
+            var tasks = Enumerable.Range(1, count).Select(i => new { id = $"{i}", subject = $"Việc {i}", done = i <= done });
+            var json = System.Text.Json.JsonSerializer.Serialize(new { hook_event_name = "TaskList", session_id = "hermes:o", agent = "hermes", tasks });
+            await using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", HookPipe.Name, System.IO.Pipes.PipeDirection.Out);
+            await pipe.ConnectAsync(2000);
+            await pipe.WriteAsync(System.Text.Encoding.UTF8.GetBytes(json));
+        }
+        await WaitFor(() => app.Model.HistoryItems.Count >= before + count, 5);
+        var titles = app.Model.HistoryItems.Take(app.Model.HistoryItems.Count - before).Select(item => item.Title).Reverse();
+        Check("sự kiện sát nhau tới đủ và đúng thứ tự", titles.SequenceEqual(Enumerable.Range(1, count).Select(i => $"Xong task {i}/{count}")), string.Join("; ", titles));
+        app.CloseAlerts();
+        await Send(("hook_event_name", "SessionEnd"), ("session_id", "hermes:o"));
+    }
+
+    /// <summary>CPU mà riêng app dùng khi bảng đang mở, tính theo một nhân.</summary>
+    private async Task MeasureCost(string name)
+    {
+        using var process = Process.GetCurrentProcess();
+        var (start, watch) = (process.TotalProcessorTime, Stopwatch.StartNew());
+        await Task.Delay(4000);
+        process.Refresh();
+        var cost = (process.TotalProcessorTime - start) / watch.Elapsed;
+        Check($"{name} nhẹ máy", cost < 0.15, $"{cost:P1} một nhân");
     }
 
     /// <summary>Phiên chạy trong cửa sổ dòng lệnh: phải tìm ra đúng cửa sổ đó.</summary>

@@ -19,6 +19,23 @@ internal abstract class Visual : FrameworkElement
         new(brush, width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
 }
 
+/// <summary>Bóng đổ ghép từ các lớp mờ. DropShadowEffect tính bằng CPU trên cửa sổ trong suốt nên quá nặng.</summary>
+internal sealed class Shadow : Visual
+{
+    protected override void OnRender(DrawingContext context)
+    {
+        const int spread = 16;
+        const double corner = 14;
+        for (var distance = spread; distance >= 0; distance--)
+        {
+            var alpha = (byte)Math.Round(9 * Math.Pow(1 - distance / (spread + 1.0), 1.4));
+            var box = new Rect(0, 3, ActualWidth, ActualHeight);
+            box.Inflate(distance, distance);
+            context.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(alpha, 0, 0, 0)), null, box, corner + distance, corner + distance);
+        }
+    }
+}
+
 /// <summary>Dấu riêng của từng trợ lý: chùm tia cho Claude, vầng trăng khuyết cho Hermes.</summary>
 internal sealed class AgentMark : Visual
 {
@@ -94,7 +111,7 @@ internal sealed class Sparkline : Visual
         var points = values.Select((value, i) => new Point(
             ActualWidth - width / 2 - (values.Count - 1 - i) * step,
             ActualHeight - width / 2 - Math.Clamp(value, 0, 1) * (ActualHeight - width))).ToList();
-        var fill = new LinearGradientBrush(Palette.Fade(brush, 0x4D), Palette.Fade(brush, 0x05), 90);
+        var fill = new LinearGradientBrush(Palette.Fade(brush, 0x66), Palette.Fade(brush, 0x05), 90);
         context.DrawGeometry(fill, null, Curve(points, isArea: true));
         context.DrawGeometry(null, RoundPen(brush, width), Curve(points, isArea: false));
     }

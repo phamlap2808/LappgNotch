@@ -26,7 +26,7 @@ def _pipe_path():
 
 
 def _write(data):
-    for _ in range(5):
+    for _ in range(15):
         try:
             with open(_pipe_path(), "r+b", buffering=0) as pipe:
                 pipe.write(data)

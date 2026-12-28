@@ -21,6 +21,7 @@ internal static class Theme
         Set("Text", dark ? 0xFFFFFFFF : 0xFF1B1B1B);
         Set("SubtleText", dark ? 0xFFB4B4B4 : 0xFF5F5F5F);
         Set("Panel", dark ? 0xFF1F1F1F : 0xFFF3F3F3);
+        resources["Fade"] = new LinearGradientBrush(((SolidColorBrush)resources["Panel"]).Color with { A = 0 }, ((SolidColorBrush)resources["Panel"]).Color, 90);
         Set("Card", dark ? 0xFF2A2A2A : 0xFFFFFFFF);
         Set("Cutout", dark ? 0xFF2A2A2A : 0xFFFFFFFF);
         Set("Edge", dark ? 0xFF3D3D3D : 0xFFD9D9D9);

@@ -18,7 +18,8 @@ internal sealed class History
     public const int Capacity = 100;
     private readonly List<HistoryItem> items = [];
 
-    public IReadOnlyList<HistoryItem> Items => [.. items];
+    /// <summary>Chỉ là danh sách mới khi nội dung đổi, để giao diện không dựng lại vô ích.</summary>
+    public IReadOnlyList<HistoryItem> Items { get; private set; } = [];
     public int Unread { get; private set; }
 
     public void Add(HistoryItem item)
@@ -26,6 +27,7 @@ internal sealed class History
         items.Insert(0, item);
         if (items.Count > Capacity) items.RemoveAt(Capacity);
         Unread = Math.Min(Unread + 1, items.Count);
+        Touch();
     }
 
     public void Remove(HistoryItem item)
@@ -34,8 +36,11 @@ internal sealed class History
         if (index < 0) return;
         items.RemoveAt(index);
         if (index < Unread) Unread--;
+        Touch();
     }
 
     public void MarkRead() => Unread = 0;
-    public void Clear() { items.Clear(); Unread = 0; }
+    public void Clear() { items.Clear(); Unread = 0; Touch(); }
+    /// <summary>Cho giao diện vẽ lại các mục, khi màu hay biểu tượng đã đổi.</summary>
+    public void Touch() => Items = [.. items];
 }

@@ -211,13 +211,13 @@ internal sealed class AppModel : INotifyPropertyChanged
     public void MarkHistoryRead() { if (HasUnread) { history.MarkRead(); Changed(); } }
     public void ClearHistory() { history.Clear(); Changed(); }
 
-    public void Refresh() => Changed();
+    public void Refresh() { history.Touch(); Changed(); }
 
     /// <summary>Màu chữ phụ thuộc giao diện sáng/tối nên phải đọc lại.</summary>
     public void ThemeChanged()
     {
         Sessions = [.. Sessions.Select(session => session with { })];
-        Changed();
+        Refresh();
     }
 
     /// <summary>Tên rỗng: mọi thuộc tính đều có thể đã đổi.</summary>
