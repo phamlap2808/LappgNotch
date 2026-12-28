@@ -152,7 +152,13 @@ public partial class App : Application
     private void SyncToasts()
     {
         if (ReplacesToasts) toasts ??= new(OnToast, () => flyout is null or { Kind: FlyoutKind.Toast });
-        else { toasts?.Dispose(); toasts = null; }
+        else
+        {
+            toasts?.Dispose();
+            toasts = null;
+            // Không còn ai báo banner hết giờ để đóng nó.
+            if (flyout is { Kind: FlyoutKind.Toast }) flyout.Close();
+        }
     }
 
     private async void OnToast(Toast? toast)

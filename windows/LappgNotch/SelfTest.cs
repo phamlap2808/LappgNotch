@@ -101,7 +101,7 @@ internal sealed class SelfTest(App app, string folder)
         app.ReplacesToasts = true;
 
         SendToast("Tối nay họp", "7 giờ ở phòng lớn, nhớ mang bản thiết kế");
-        await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Toast);
+        await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Toast, 40); // máy mới bật gửi toast đầu tiên rất chậm
         await Task.Delay(1500);
         Check("toast hiện trong app", app.Flyout?.Kind == FlyoutKind.Toast && app.Model.Toast is { Title: "Tối nay họp" }, $"{app.Model.Toast}");
         Check("toast có biểu tượng app", app.Model.ToastIcon is not null, $"{app.Model.Toast?.App}");
@@ -118,7 +118,13 @@ internal sealed class SelfTest(App app, string folder)
         Capture("toast-with-button");
         await Task.Delay(8000);
 
+        SendToast("Đang hiện", "Tắt tính năng thì phải đóng theo");
+        await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Toast, 20);
+        var wasShown = app.Flyout?.Kind == FlyoutKind.Toast;
         app.ReplacesToasts = false;
+        await Task.Delay(500);
+        Check("tắt tính năng thì đóng toast đang hiện", wasShown && app.Flyout is null, $"đã hiện: {wasShown}");
+        await Task.Delay(7000);
         SendToast("Đã tắt", "Banner Windows hiện như cũ");
         await Task.Delay(2500);
         Check("tắt tính năng thì app không hiện toast", app.Flyout is null, "");
