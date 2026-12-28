@@ -3,7 +3,7 @@
         Title="LappgNotch" Width="440" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
         Background="Transparent" ShowInTaskbar="False" Topmost="True" UseLayoutRounding="True">
   <Window.Resources>
-    <Style x:Key="Card" TargetType="Border">
+    <Style x:Key="CardBox" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Card}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
       <Setter Property="BorderThickness" Value="1" />
@@ -71,7 +71,7 @@
                 </ItemsControl.Template>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                    <Border Style="{StaticResource CardBox}" Margin="0,0,0,8">
                       <Button x:Name="Row" Style="{StaticResource Flat}" Padding="13,11" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title, Mode=OneWay}">
                         <DockPanel>
                           <Grid Width="36" Height="36" Margin="0,1,14,0" VerticalAlignment="Top">
@@ -109,7 +109,7 @@
           </Grid>
 
           <StackPanel x:Name="OverviewPage">
-            <Border Style="{StaticResource Card}" Padding="20,22" Visibility="{Binding HasNoSessions, Mode=OneWay, Converter={StaticResource Shown}}">
+            <Border Style="{StaticResource CardBox}" Padding="20,22" Visibility="{Binding HasNoSessions, Mode=OneWay, Converter={StaticResource Shown}}">
               <StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                   <Border Width="40" Height="40" CornerRadius="11" Background="{Binding ClaudeTint, Mode=OneWay}">
@@ -128,7 +128,7 @@
               </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Visibility="{Binding HasSessions, Mode=OneWay, Converter={StaticResource Shown}}">
+            <Border Style="{StaticResource CardBox}" Visibility="{Binding HasSessions, Mode=OneWay, Converter={StaticResource Shown}}">
               <StackPanel>
                 <Border x:Name="FirstSession" Cursor="Hand" Background="Transparent" Padding="15,15,15,15">
                   <DockPanel>
@@ -164,21 +164,21 @@
             </Border>
 
             <UniformGrid Rows="1" Margin="0,8,-8,0">
-              <Border Style="{StaticResource Card}" Padding="13,10,13,12" Margin="0,0,8,0">
+              <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
                 <StackPanel>
                   <TextBlock Style="{StaticResource Subtle}" Text="CPU" />
                   <TextBlock Style="{StaticResource Metric}" Text="{Binding CpuText, Mode=OneWay}" />
                   <app:Sparkline Height="30" Brush="{Binding CpuBrush, Mode=OneWay}" Values="{Binding CpuHistory, Mode=OneWay}" />
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}" Padding="13,10,13,12" Margin="0,0,8,0">
+              <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
                 <StackPanel>
                   <TextBlock Style="{StaticResource Subtle}" Text="GPU" />
                   <TextBlock Style="{StaticResource Metric}" Text="{Binding GpuText, Mode=OneWay}" />
                   <app:Sparkline Height="30" Brush="{Binding GpuBrush, Mode=OneWay}" Values="{Binding GpuHistory, Mode=OneWay}" />
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}" Padding="13,10,13,12" Margin="0,0,8,0">
+              <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
                 <StackPanel>
                   <TextBlock Style="{StaticResource Subtle}" Text="RAM" />
                   <TextBlock Style="{StaticResource Metric}" Text="{Binding MemoryText, Mode=OneWay}" />

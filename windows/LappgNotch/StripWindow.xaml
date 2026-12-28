@@ -7,7 +7,7 @@
           AutomationProperties.Name="LappgNotch, mở bảng theo dõi">
     <StackPanel Orientation="Horizontal">
       <StackPanel.Resources>
-        <Style x:Key="Track" TargetType="Border">
+        <Style x:Key="Bar" TargetType="Border">
           <Setter Property="Width" Value="5" /><Setter Property="Height" Value="20" />
           <Setter Property="CornerRadius" Value="2.5" /><Setter Property="Margin" Value="0,0,3,0" />
           <Setter Property="Background" Value="{DynamicResource Track}" />
@@ -24,13 +24,13 @@
           <TextBlock FontSize="11" Text="{Binding StripText, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
         </StackPanel>
       </StackPanel>
-      <Border Style="{StaticResource Track}">
+      <Border Style="{StaticResource Bar}">
         <Border CornerRadius="2.5" VerticalAlignment="Bottom" Background="{Binding CpuBrush, Mode=OneWay}" Height="{Binding CpuBar, Mode=OneWay}" />
       </Border>
-      <Border Style="{StaticResource Track}">
+      <Border Style="{StaticResource Bar}">
         <Border CornerRadius="2.5" VerticalAlignment="Bottom" Background="{Binding GpuBrush, Mode=OneWay}" Height="{Binding GpuBar, Mode=OneWay}" />
       </Border>
-      <Border Style="{StaticResource Track}" Margin="0">
+      <Border Style="{StaticResource Bar}" Margin="0">
         <Border CornerRadius="2.5" VerticalAlignment="Bottom" Background="{Binding MemoryBrush, Mode=OneWay}" Height="{Binding MemoryBar, Mode=OneWay}" />
       </Border>
       <!-- Bề rộng cố định để thanh không giật khi con số đổi. -->
