@@ -40,7 +40,7 @@ internal sealed class SelfTest(App app, string folder)
             await CheckHook();
             await CheckConsoleWindow();
             await CheckClaude();
-            await CheckHermes();
+            await CheckHermesPlugin();
 
             foreach (var isLight in new[] { false, true })
             {
@@ -207,20 +207,20 @@ internal sealed class SelfTest(App app, string folder)
         Check("gỡ hook Claude", !app.Model.IsClaudeConnected, "");
     }
 
-    /// <summary>Hermes thật với model giả ở cổng 8931.</summary>
-    private async Task CheckHermes()
+    /// <summary>Plugin Hermes chạy bằng Python thật, với các hook được gọi như trong một lượt.</summary>
+    private async Task CheckHermesPlugin()
     {
-        if (Environment.GetEnvironmentVariable("LAPPG_TEST_HERMES") is null) { log.Add("bỏ qua Hermes thật"); return; }
-        Check("tìm thấy lệnh hermes", app.Model.HasHermes, HermesInstaller.DefaultHome);
-        app.Connect(Agent.Hermes, true);
-        await WaitFor(() => app.Model.IsHermesConnected || app.Model.ConnectionError is not null, 90);
-        Check("cài plugin Hermes", app.Model.IsHermesConnected, $"{app.Model.ConnectionError}");
+        if (Environment.GetEnvironmentVariable("LAPPG_TEST_PLUGIN") is not { } driver) { log.Add("bỏ qua plugin Hermes"); return; }
+        var plugin = Path.Combine(folder, "plugin.py");
+        await using (var file = File.Create(plugin)) typeof(App).Assembly.GetManifestResourceStream("plugin.py")!.CopyTo(file);
         var before = app.Model.HistoryItems.Count;
-        var output = await Command("hermes chat -q \"Viet plugin\"", 90);
+        var output = await Command($"python \"{driver}\" \"{plugin}\"", 30);
         await Task.Delay(1000);
-        var alerts = app.Model.HistoryItems.Take(app.Model.HistoryItems.Count - before).Select(item => $"{item.App}: {item.Title}").ToList();
-        Check("Hermes thật báo về app", alerts.Any(title => title.Contains("Hermes đã xong")), $"{string.Join("; ", alerts)} | {output}");
-        app.Flyout?.Close();
+        var alerts = app.Model.HistoryItems.Take(app.Model.HistoryItems.Count - before).Select(item => $"{item.Title}: {item.Body}").Reverse().ToList();
+        Check("plugin Hermes báo về app", alerts is ["Xong task 1/2: Đọc mã nguồn", "Hermes cần cấp quyền: xoá build/cache", var done]
+            && done.StartsWith("Hermes đã xong") && done.EndsWith(": Đã tổng hợp xong"), $"{string.Join("; ", alerts)} | {output}");
+        app.CloseAlerts();
+        await Send(("hook_event_name", "SessionEnd"), ("session_id", "hermes:p1"));
     }
 
     private static async Task<string> Command(string command, int seconds, params (string Key, string Value)[] environment)
