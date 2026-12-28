@@ -28,6 +28,8 @@ struct ExpandedView: View {
                 } dismiss: {
                     model.dismiss(alert.id)
                 }
+            case let .notice(notice):
+                NoticeView(notice: notice) { model.open(notice) } dismiss: { model.dismissNotice(notice.id) }
             case .dashboard: DashboardView(model: model)
             case .hud: EmptyView()
             }
@@ -55,6 +57,19 @@ private struct DashboardView: View {
 
     var body: some View {
         VStack(spacing: 16) {
+            DashboardTabs(model: model)
+            if model.tab == .history, !model.isDraggingFile {
+                HistoryView(model: model)
+            } else {
+                overview
+            }
+        }
+        .padding(.top, 6)
+        .frame(width: 500)
+    }
+
+    private var overview: some View {
+        VStack(spacing: 16) {
             ClaudeSection(model: model, limit: track != nil || showsShelf ? 3 : 4)
             metrics
             if track != nil || showsShelf {
@@ -65,8 +80,6 @@ private struct DashboardView: View {
                 .frame(height: 64)
             }
         }
-        .padding(.top, 6)
-        .frame(width: 500)
     }
 
     private var metrics: some View {
@@ -323,17 +336,8 @@ private struct AlertView: View {
     let session: ClaudeSession?
     let open: () -> Void
     let dismiss: () -> Void
-    @State private var isHovering = false
 
-    private var icon: (name: String, color: Color) {
-        switch alert.kind {
-        case .needsInput: ("hand.raised.fill", .orange)
-        case .done: ("checkmark", .green)
-        case .failed: ("exclamationmark.triangle.fill", .red)
-        case .taskCompleted: ("checklist.checked", alert.agent.color)
-        case .info: ("info", .secondary)
-        }
-    }
+    private var icon: (name: String, color: Color) { alert.icon }
 
     var body: some View {
         Button(action: open) {
@@ -353,7 +357,7 @@ private struct AlertView: View {
                     (Text(alert.project + (alert.host.map { " · \($0)" } ?? "")).fontWeight(.semibold) + Text(alert.message.isEmpty ? "" : "  " + alert.message))
                         .font(.system(size: 12))
                         .foregroundStyle(.primary.opacity(0.75))
-                        .lineLimit(2)
+                        .lineLimit(4)
                         .multilineTextAlignment(.leading)
                     if alert.kind == .taskCompleted, let session, !session.tasks.isEmpty {
                         TaskBar(done: session.completedTaskCount, total: session.tasks.count, color: icon.color)
@@ -368,7 +372,56 @@ private struct AlertView: View {
         }
         .buttonStyle(.plain)
         .help(alert.origin == nil ? "Đóng thông báo" : "Mở cuộc trò chuyện")
-        .overlay(alignment: .topTrailing) {
+        .closable(dismiss)
+    }
+}
+
+/// Thông báo của app khác. Thẻ trung tính để màu cam, tím vẫn là dấu riêng của Claude và Hermes.
+private struct NoticeView: View {
+    let notice: SystemNotice
+    let open: () -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 14) {
+                AppIcon(name: notice.app).frame(width: 46, height: 46)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(notice.title.isEmpty ? notice.app : notice.title)
+                            .font(.system(size: 15, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                        Spacer(minLength: 8)
+                        if !notice.title.isEmpty, notice.title != notice.app {
+                            Text(notice.app).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    if !notice.subtitle.isEmpty {
+                        Text(notice.subtitle).font(.system(size: 12, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading)
+                    }
+                    if !notice.body.isEmpty {
+                        Text(notice.body).font(.system(size: 12)).foregroundStyle(.primary.opacity(0.75))
+                            .lineLimit(6).multilineTextAlignment(.leading)
+                    }
+                }
+            }
+            .padding(12)
+            .frame(width: 400, alignment: .leading)
+            .tintedCard(.gray)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help("Mở \(notice.app)")
+        .closable(dismiss)
+    }
+}
+
+/// Nút × hiện khi rê chuột lên thông báo.
+private struct Closable: ViewModifier {
+    let dismiss: () -> Void
+    @State private var isHovering = false
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topTrailing) {
             if isHovering {
                 Button(action: dismiss) {
                     Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
@@ -385,6 +438,10 @@ private struct AlertView: View {
         .onHover { isHovering = $0 }
         .padding(.top, 6)
     }
+}
+
+private extension View {
+    func closable(_ dismiss: @escaping () -> Void) -> some View { modifier(Closable(dismiss: dismiss)) }
 }
 
 private struct HUDRow: View {

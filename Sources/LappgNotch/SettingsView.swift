@@ -75,6 +75,17 @@ struct SettingsView: View {
                 Button("Gửi thông báo thử") { model.sendTestAlert() }
             }
 
+            Section("Thông báo của mọi app") {
+                Toggle("Thay thông báo của macOS", isOn: $model.replacesSystemNotifications)
+                if model.replacesSystemNotifications, !model.isInterceptingNotifications {
+                    LabeledContent("Cần quyền Accessibility") {
+                        Button("Mở Cài đặt hệ thống") { MediaKeyInterceptor.openPermissionSettings() }
+                    }
+                }
+                Text("Thông báo của app khác hiện ở notch thay cho banner ở góc màn hình, và vẫn vào Trung tâm thông báo. Tab Thông báo ở notch giữ 100 thông báo gần nhất trong bộ nhớ, thoát app là mất; không ghi ra đĩa, không gửi đi đâu. App đã tắt thông báo hoặc bị Focus chặn thì vẫn im lặng.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
             Section("HUD ở notch") {
                 Toggle("Âm lượng", isOn: $model.showsVolumeHUD)
                 Toggle("Độ sáng", isOn: $model.showsBrightnessHUD)

@@ -577,3 +577,55 @@ struct RemoteLiveTests {
         try RemoteInstaller(shell: shell).uninstall()
     }
 }
+
+@Suite struct SystemNoticeTests {
+    @Test func readsAppNameFromDescription() {
+        #expect(SystemNotice.appName(description: "Zalo, Lan, Tối nay họp nhé", title: "Lan") == "Zalo")
+        #expect(SystemNotice.appName(description: "Foo, Inc, Lan, Chào", title: "Lan") == "Foo, Inc")
+        #expect(SystemNotice.appName(description: "Mail, nội dung", title: "") == "Mail")
+        #expect(SystemNotice.appName(description: "", title: "Lan") == "")
+    }
+
+    @Test func tellsBannersFromNotificationCenter() {
+        #expect(SystemNotice.isBannerWindow(itemCount: 1, elementCount: 9))
+        #expect(!SystemNotice.isBannerWindow(itemCount: 0, elementCount: 6))
+        #expect(!SystemNotice.isBannerWindow(itemCount: 2, elementCount: 60))
+        #expect(!SystemNotice.isBannerWindow(itemCount: 4, elementCount: 64))
+    }
+
+    @Test func queueKeepsCurrentAndNewest() {
+        var queue = NoticeQueue()
+        for id in 1...6 { queue.add(SystemNotice(id: "\(id)", app: "A", title: "T")) }
+        #expect(queue.items.map(\.id) == ["1", "4", "5", "6"])
+        queue.remove("1")
+        #expect(queue.current?.id == "4")
+    }
+
+    @Test func leavesAgentsAlone() {
+        #expect(SystemNotice(id: "1", app: "Claude", title: "x").hasOwnAlerts)
+        #expect(!SystemNotice(id: "1", app: "Zalo", title: "Claude").hasOwnAlerts)
+    }
+}
+
+@Suite struct NoticeHistoryTests {
+    private func notice(_ id: Int) -> NoticeHistory.Entry.Source { .app(SystemNotice(id: "\(id)", app: "A", title: "\(id)")) }
+
+    @Test func keepsNewestFirstWithinCapacity() {
+        var history = NoticeHistory()
+        for id in 1...130 { history.add(notice(id)) }
+        #expect(history.entries.count == NoticeHistory.capacity)
+        #expect(history.entries.first?.source == notice(130))
+        #expect(history.unreadCount == NoticeHistory.capacity)
+    }
+
+    @Test func removingUpdatesUnread() {
+        var history = NoticeHistory()
+        history.add(notice(1))
+        history.markAllRead()
+        history.add(notice(2))
+        history.remove(history.entries[1].id)
+        #expect(history.unreadCount == 1)
+        history.remove(history.entries[0].id)
+        #expect(history.unreadCount == 0 && history.entries.isEmpty)
+    }
+}

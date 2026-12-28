@@ -28,6 +28,14 @@ enum Format {
         return "\(total / 3600) giờ \(total % 3600 / 60) phút"
     }
 
+    /// Giờ của thông báo; khác ngày thì kèm ngày.
+    static func moment(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.day, .month, .hour, .minute], from: date)
+        let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+        if calendar.isDate(date, inSameDayAs: now) { return time }
+        return "\(parts.day ?? 0)/\(parts.month ?? 0) \(time)"
+    }
+
     static func minutes(_ minutes: Int) -> String {
         minutes < 60 ? "\(minutes) phút" : "\(minutes / 60)g\(String(format: "%02d", minutes % 60))"
     }

@@ -9,9 +9,12 @@ import Observation
 enum Panel: Equatable {
     case dashboard
     case alert(ClaudeAlert)
+    case notice(SystemNotice)
     /// Chỉ có dòng HUD; dùng cho màn hình không có notch vì ở đó không có dạng thu gọn.
     case hud
 }
+
+enum DashboardTab { case overview, history }
 
 @MainActor @Observable
 final class AppModel {
@@ -76,6 +79,18 @@ final class AppModel {
         }
     }
     private(set) var isInterceptingKeys = false
+    /// Hiện thông báo của mọi app ở notch thay cho banner của macOS. Mặc định tắt vì cần quyền Accessibility.
+    var replacesSystemNotifications = AppModel.preference("replacesSystemNotifications", default: false) {
+        didSet {
+            UserDefaults.standard.set(replacesSystemNotifications, forKey: "replacesSystemNotifications")
+            if replacesSystemNotifications { MediaKeyInterceptor.requestPermission() } else { notices.removeAll() }
+            syncNotifications()
+        }
+    }
+    private(set) var isInterceptingNotifications = false
+    private(set) var notices = NoticeQueue()
+    private(set) var history = NoticeHistory()
+    var tab = DashboardTab.overview
     var hidesInFullScreen = AppModel.preference("hidesInFullScreen", default: false) {
         didSet { UserDefaults.standard.set(hidesInFullScreen, forKey: "hidesInFullScreen") }
     }
@@ -109,6 +124,7 @@ final class AppModel {
     private var hudMonitor: HUDMonitor?
     private var hudTimer: Task<Void, Never>?
     private let mediaKeys = MediaKeyInterceptor()
+    private let notifications = NotificationInterceptor()
 
     private static func preference(_ key: String, default value: Bool) -> Bool {
         UserDefaults.standard.object(forKey: key) == nil ? value : UserDefaults.standard.bool(forKey: key)
@@ -133,6 +149,12 @@ final class AppModel {
         mediaKeys.monitor = hudMonitor
         syncMediaKeys()
         music.start()
+        notifications.onNotice = { [weak self] notice in
+            self?.notices.add(notice)
+            self?.history.add(.app(notice))
+        }
+        notifications.isShowing = { [weak self] id in self?.notices.items.contains { $0.id == id } ?? false }
+        syncNotifications()
 
         sampling = Task { [weak self, sampler] in
             while !Task.isCancelled {
@@ -150,6 +172,7 @@ final class AppModel {
         server?.stop()
         for id in tunnels.keys { closeTunnel(id) }
         mediaKeys.stop()
+        notifications.stop()
     }
 
     private func apply(_ new: SystemSnapshot, focus newFocus: FocusStatus) {
@@ -161,12 +184,41 @@ final class AppModel {
         store.prune()
         updateSessions()
         syncMediaKeys() // quyền có thể vừa được cấp hoặc thu hồi
+        syncNotifications()
     }
 
     private func syncMediaKeys() {
         let active = mediaKeys.sync(enabled: replacesSystemHUD)
         if active != isInterceptingKeys { isInterceptingKeys = active }
     }
+
+    private func syncNotifications() {
+        let active = notifications.sync(enabled: replacesSystemNotifications)
+        if active != isInterceptingNotifications { isInterceptingNotifications = active }
+    }
+
+    // MARK: Thông báo của app khác
+
+    func open(_ notice: SystemNotice) {
+        // Banner còn thì bấm hộ để tới đúng chỗ (đúng cuộc trò chuyện, đúng email); hết rồi thì chỉ mở app.
+        if !notifications.open(notice.id), let url = AppLookup.url(named: notice.app) {
+            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        }
+        dismissNotice(notice.id)
+    }
+
+    func open(_ entry: NoticeHistory.Entry) {
+        switch entry.source {
+        case let .agent(alert): open(alert.origin)
+        case let .app(notice): open(notice)
+        }
+    }
+
+    func markHistoryRead() { if history.unreadCount > 0 { history.markAllRead() } }
+    func removeFromHistory(_ id: NoticeHistory.Entry.ID) { history.remove(id) }
+    func clearHistory() { history.removeAll() }
+
+    func dismissNotice(_ id: SystemNotice.ID) { notices.remove(id) }
 
     // MARK: Khay tệp
 
@@ -227,6 +279,7 @@ final class AppModel {
         } else {
             alerts.append(alert)
         }
+        history.add(.agent(alert))
         playSound(for: alert.kind)
     }
 

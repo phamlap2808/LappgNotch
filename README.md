@@ -48,6 +48,21 @@ Khi bạn chỉnh âm lượng hoặc độ sáng, cắm hoặc rút sạc, hay 
 - Độ sáng chỉ theo dõi màn hình trong của máy, qua framework riêng `DisplayServices` của Apple, nên có thể hỏng ở phiên bản macOS sau. Thay đổi nhỏ dần do cảm biến ánh sáng được bỏ qua.
 - Thiết bị không cho chỉnh âm bằng phần mềm (như nhiều màn hình HDMI) không có HUD âm lượng.
 
+## Thông báo của mọi app
+
+Bật **Cài đặt…** → **Thay thông báo của macOS** để thông báo của Mail, Messages, Zalo… hiện ở notch thay cho banner ở góc màn hình. Mặc định tắt, cần quyền Accessibility.
+
+- App đọc banner, hiện ở notch rồi dời banner ra ngoài màn hình chứ không đóng, nên thông báo vẫn vào Trung tâm thông báo. Nội dung không ghi ra đĩa và không gửi đi đâu.
+- Tab **Thông báo** trên bảng ở notch giữ 100 thông báo gần nhất, gồm cả của Claude và Hermes: app, giờ, tiêu đề và nội dung. Lịch sử chỉ nằm trong bộ nhớ, thoát app là mất.
+- Bấm vào thông báo để mở đúng chỗ như bấm banner. Banner đã hết hạn (khoảng 5 giây) thì chỉ mở app.
+- App bị tắt thông báo hoặc bị Focus chặn thì không có banner, nên notch cũng im lặng.
+- Thông báo kiểu cố định (như lời nhắc lịch) hiện ở notch 12 giây rồi trả về góc màn hình, để không bị lỡ.
+- Banner của chính app Claude và Hermes được để nguyên, vì notch đã có thông báo riêng cho chúng.
+
+<img src="docs/images/history.png" width="760" alt="Tab Thông báo: lịch sử thông báo của Hermes, Claude, Mail và Calendar">
+
+macOS không có API chính thức cho việc này. Nếu phiên bản sau đổi cấu trúc banner, app sẽ để banner hiện như bình thường.
+
 ## Khay tệp
 
 <img src="docs/images/music-shelf.png" width="760" alt="Bảng có thẻ điều khiển nhạc và khay chứa hai tệp">
