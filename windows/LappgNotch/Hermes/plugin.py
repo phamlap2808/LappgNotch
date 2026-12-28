@@ -30,6 +30,10 @@ def _write(data):
         try:
             with open(_pipe_path(), "r+b", buffering=0) as pipe:
                 pipe.write(data)
+                try:
+                    os.fsync(pipe.fileno())  # wait until the app has read it: closing earlier can drop the data
+                except OSError:
+                    pass
             return
         except OSError as error:
             if getattr(error, "winerror", None) != 231 and error.errno != 22:  # not just busy: the app is not running

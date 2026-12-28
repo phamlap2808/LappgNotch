@@ -192,9 +192,7 @@ internal sealed class SelfTest(App app, string folder)
         {
             var tasks = Enumerable.Range(1, count).Select(i => new { id = $"{i}", subject = $"Việc {i}", done = i <= done });
             var json = System.Text.Json.JsonSerializer.Serialize(new { hook_event_name = "TaskList", session_id = "hermes:o", agent = "hermes", tasks });
-            await using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", HookPipe.Name, System.IO.Pipes.PipeDirection.Out);
-            await pipe.ConnectAsync(2000);
-            await pipe.WriteAsync(System.Text.Encoding.UTF8.GetBytes(json));
+            await Task.Run(() => HookPipe.Send(System.Text.Encoding.UTF8.GetBytes(json)));
         }
         await WaitFor(() => app.Model.HistoryItems.Count >= before + count, 5);
         var titles = app.Model.HistoryItems.Take(app.Model.HistoryItems.Count - before).Select(item => item.Title).Reverse();
@@ -255,14 +253,23 @@ internal sealed class SelfTest(App app, string folder)
         if (Environment.GetEnvironmentVariable("LAPPG_TEST_PLUGIN") is not { } driver) { log.Add("bỏ qua plugin Hermes"); return; }
         var plugin = Path.Combine(folder, "plugin.py");
         await using (var file = File.Create(plugin)) typeof(App).Assembly.GetManifestResourceStream("plugin.py")!.CopyTo(file);
-        var before = app.Model.HistoryItems.Count;
-        var output = await Command($"python \"{driver}\" \"{plugin}\"", 30);
-        await Task.Delay(1000);
-        var alerts = app.Model.HistoryItems.Take(app.Model.HistoryItems.Count - before).Select(item => $"{item.Title}: {item.Body}").Reverse().ToList();
-        Check("plugin Hermes báo về app", alerts is ["Xong task 1/2: Đọc mã nguồn", "Hermes cần cấp quyền: xoá build/cache", var done]
-            && done.StartsWith("Hermes đã xong") && done.EndsWith(": Đã tổng hợp xong"), $"{string.Join("; ", alerts)} | {output}");
-        app.CloseAlerts();
-        await Send(("hook_event_name", "SessionEnd"), ("session_id", "hermes:p1"));
+        // Lặp lại nhiều lần vì mất sự kiện là lỗi chỉ thỉnh thoảng mới gặp.
+        const int rounds = 12;
+        var (good, bad) = (0, "");
+        for (var i = 0; i < rounds; i++)
+        {
+            var before = app.Model.HistoryItems.Count;
+            var output = await Command($"python \"{driver}\" \"{plugin}\"", 30);
+            await WaitFor(() => app.Model.HistoryItems.Count >= before + 3, 2);
+            var alerts = app.Model.HistoryItems.Take(app.Model.HistoryItems.Count - before).Select(item => $"{item.Title}: {item.Body}").Reverse().ToList();
+            if (alerts is ["Xong task 1/2: Đọc mã nguồn", "Hermes cần cấp quyền: xoá build/cache", var done]
+                && done.StartsWith("Hermes đã xong") && done.EndsWith(": Đã tổng hợp xong")) good++;
+            else bad = $"{string.Join("; ", alerts)} | {output}";
+            app.CloseAlerts();
+            await Send(("hook_event_name", "SessionEnd"), ("session_id", "hermes:p1"));
+            await WaitFor(() => app.Model.Sessions.All(session => session.Id != "hermes:p1"), 2);
+        }
+        Check("plugin Hermes báo đủ về app", good == rounds, $"{good}/{rounds} lần {bad}");
     }
 
     private static async Task<string> Command(string command, int seconds, params (string Key, string Value)[] environment)

@@ -30,12 +30,19 @@ internal static class HookPipe
             input.CopyTo(data);
             // Trả về ngay khi app không chạy, khác với Connect vốn chờ hết giờ.
             if (!Native.WaitNamedPipe($@"\\.\pipe\{Name}", 500)) return 0;
-            using var pipe = new NamedPipeClientStream(".", Name, PipeDirection.Out);
-            pipe.Connect(500);
-            pipe.Write(data.GetBuffer(), 0, (int)data.Length);
+            Send(data.GetBuffer().AsSpan(0, (int)data.Length));
         }
         catch (Exception error) when (error is IOException or TimeoutException or UnauthorizedAccessException) { }
         return 0;
+    }
+
+    public static void Send(ReadOnlySpan<byte> data)
+    {
+        using var pipe = new NamedPipeClientStream(".", Name, PipeDirection.Out);
+        pipe.Connect(500);
+        pipe.Write(data);
+        // Đóng trước khi app kịp nhận kết nối thì Windows bỏ luôn dữ liệu, nên đợi app đọc xong.
+        pipe.WaitForPipeDrain();
     }
 
     /// <summary>
@@ -50,21 +57,27 @@ internal static class HookPipe
 
         async Task Accept()
         {
+            NamedPipeServerStream? next = null;
             while (!stop.IsCancellationRequested)
             {
                 try
                 {
-                    // InOut vì Python mở pipe ở chế độ đọc và ghi.
-                    var pipe = new NamedPipeServerStream(Name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
-                        PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 1 << 16, 0);
+                    var pipe = next ?? Create();
+                    next = null;
                     try { await pipe.WaitForConnectionAsync(stop); }
                     catch { await pipe.DisposeAsync(); throw; }
-                    queue.Writer.TryWrite(Read(pipe));
+                    // Mở sẵn pipe kế tiếp trước khi đọc, để không lúc nào hook thấy pipe biến mất.
+                    try { next = Create(); }
+                    finally { queue.Writer.TryWrite(Read(pipe)); }
                 }
                 catch (OperationCanceledException) { }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { await Task.Delay(1000, CancellationToken.None); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { await Task.Delay(100, CancellationToken.None); }
             }
         }
+
+        // InOut vì Python mở pipe ở chế độ đọc và ghi.
+        static NamedPipeServerStream Create() => new(Name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 1 << 16, 0);
 
         async Task Deliver()
         {
