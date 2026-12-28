@@ -18,8 +18,10 @@ internal static class TaskbarButtons
         if (taskbar.Tray is not { Width: > 0 } tray) return null;
         try
         {
+            // Lấy trước khi bật Request: phần tử đọc trong đó chỉ có dữ liệu đệm, không tìm con được.
+            var root = AutomationElement.FromHandle(taskbar.Handle);
             using var _ = Request.Activate();
-            var buttons = AutomationElement.FromHandle(taskbar.Handle).FindAll(
+            var buttons = root.FindAll(
                 TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
             int? edge = null;
             foreach (AutomationElement button in buttons)
@@ -31,7 +33,7 @@ internal static class TaskbarButtons
             return edge;
         }
         // Explorer có thể khởi động lại giữa chừng.
-        catch (Exception error) when (error is ElementNotAvailableException or System.Runtime.InteropServices.COMException or TimeoutException)
+        catch (Exception error) when (error is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException or TimeoutException)
         {
             return null;
         }
