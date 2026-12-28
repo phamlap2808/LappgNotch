@@ -58,12 +58,10 @@
               <TextBlock Style="{StaticResource Subtle}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="290" LineHeight="18"
                          Text="Muốn thấy cả thông báo của app khác, bật “Thay thông báo của Windows” ở biểu tượng LappgNotch trong khay hệ thống." />
             </StackPanel>
-              <ItemsControl x:Name="HistoryList" ItemsSource="{Binding HistoryItems, Mode=OneWay}" Focusable="False"
-                            VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Margin="0,0,0,24" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl x:Name="HistoryList" ItemsSource="{Binding HistoryItems, Mode=OneWay}" Focusable="False">
                 <ItemsControl.Template>
                   <ControlTemplate TargetType="ItemsControl">
-                    <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Hidden" Focusable="False"><ItemsPresenter /></ScrollViewer>
+                    <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False"><ItemsPresenter Margin="0,0,0,24" /></ScrollViewer>
                   </ControlTemplate>
                 </ItemsControl.Template>
                 <ItemsControl.ItemTemplate>
