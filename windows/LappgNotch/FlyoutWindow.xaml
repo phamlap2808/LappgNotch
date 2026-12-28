@@ -1,0 +1,232 @@
+<Window x:ClassModifier="internal" x:Class="LappgNotch.FlyoutWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="clr-namespace:LappgNotch"
+        Title="LappgNotch" Width="440" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
+        Background="Transparent" ShowInTaskbar="False" Topmost="True" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style x:Key="CardBox" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource Card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style x:Key="Metric" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI" />
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <DataTemplate x:Key="Steps">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" FontSize="11" Style="{StaticResource Subtle}" Text="{Binding Progress, Mode=OneWay}" />
+        <ItemsControl ItemsSource="{Binding Steps, Mode=OneWay}" VerticalAlignment="Center" Margin="0,0,-4,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Grid Height="5" Margin="0,0,4,0">
+                <Border CornerRadius="2.5" Background="{DynamicResource Track}" />
+                <Border CornerRadius="2.5" Background="{Binding Mode=OneWay}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </DataTemplate>
+  </Window.Resources>
+  <!-- Khung và bóng tự vẽ: bo góc giống nhau trên mọi máy, kể cả máy ảo không có hiệu ứng của Windows. -->
+  <Grid x:Name="Body" Margin="20">
+    <app:Shadow IsHitTestVisible="False" />
+    <Border CornerRadius="14" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+      <Grid Margin="15">
+        <StackPanel x:Name="Dashboard">
+          <DockPanel Margin="3,-4,0,12" LastChildFill="False">
+            <RadioButton x:Name="OverviewTab" Style="{StaticResource Tab}"><TextBlock Style="{StaticResource Title}" Text="Tổng quan" /></RadioButton>
+            <RadioButton x:Name="HistoryTab" Style="{StaticResource Tab}" Margin="22,0,0,0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Title}" Text="Thông báo" />
+                <Border Margin="7,1,0,0" MinWidth="18" Height="18" CornerRadius="9" Background="{DynamicResource Text}" Padding="5,0"
+                        Visibility="{Binding HasUnread, Mode=OneWay, Converter={StaticResource Shown}}">
+                  <TextBlock Text="{Binding UnreadText, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Panel}" HorizontalAlignment="Center" /></Border>
+              </StackPanel></RadioButton>
+            <Button x:Name="ClearHistory" DockPanel.Dock="Right" Style="{StaticResource Flat}" Height="28" Padding="10,0" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Subtle}" Text="Xoá hết" /></Button>
+          </DockPanel>
+
+          <Grid x:Name="HistoryPage" Visibility="Collapsed" Height="340">
+            <StackPanel VerticalAlignment="Center" Visibility="{Binding IsHistoryEmpty, Mode=OneWay, Converter={StaticResource Shown}}">
+              <TextBlock Style="{StaticResource Icon}" FontSize="30" Text="&#xEA8F;" />
+              <TextBlock Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,12,0,4" Text="Chưa có thông báo" />
+              <TextBlock Style="{StaticResource Subtle}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="290" LineHeight="18"
+                         Text="Muốn thấy cả thông báo của app khác, bật “Thay thông báo của Windows” ở biểu tượng LappgNotch trong khay hệ thống." />
+            </StackPanel>
+              <ItemsControl x:Name="HistoryList" ItemsSource="{Binding HistoryItems, Mode=OneWay}" Focusable="False">
+                <ItemsControl.Template>
+                  <ControlTemplate TargetType="ItemsControl">
+                    <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False"><ItemsPresenter Margin="0,0,0,24" /></ScrollViewer>
+                  </ControlTemplate>
+                </ItemsControl.Template>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Style="{StaticResource CardBox}" Margin="0,0,0,8">
+                      <Button x:Name="Row" Style="{StaticResource Flat}" Padding="13,11" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title, Mode=OneWay}">
+                        <DockPanel>
+                          <Grid Width="36" Height="36" Margin="0,1,14,0" VerticalAlignment="Top">
+                            <Image Source="{Binding Icon, Mode=OneWay}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock Style="{StaticResource Icon}" FontSize="20" Text="&#xEA8F;" Visibility="{Binding IsPlain, Mode=OneWay, Converter={StaticResource Shown}}" />
+                            <ContentControl Focusable="False" Content="{Binding Alert, Mode=OneWay}" ContentTemplate="{StaticResource Avatar}"
+                                            Visibility="{Binding IsAlert, Mode=OneWay, Converter={StaticResource Shown}}" />
+                          </Grid>
+                          <StackPanel>
+                            <DockPanel Height="17">
+                              <Grid DockPanel.Dock="Right" Margin="8,0,0,0">
+                                <TextBlock x:Name="When" Style="{StaticResource Subtle}" FontSize="11" HorizontalAlignment="Right" Text="{Binding When, Mode=OneWay}" />
+                                <Button x:Name="Remove" Tag="remove" Style="{StaticResource Flat}" Width="22" Height="20" Margin="0,-2,-5,-2" HorizontalAlignment="Right" Visibility="Hidden"
+                                        AutomationProperties.Name="Xoá khỏi lịch sử"><TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" /></Button>
+                              </Grid>
+                              <TextBlock Style="{StaticResource Subtle}" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding App, Mode=OneWay}" />
+                            </DockPanel>
+                            <TextBlock FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title, Mode=OneWay}" />
+                            <TextBlock x:Name="Text" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,2,0,0" MaxHeight="130" TextTrimming="CharacterEllipsis" Text="{Binding Body, Mode=OneWay}" />
+                          </StackPanel>
+                        </DockPanel>
+                      </Button>
+                    </Border>
+                    <DataTemplate.Triggers>
+                      <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Remove" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="When" Property="Visibility" Value="Hidden" />
+                      </Trigger>
+                      <DataTrigger Binding="{Binding Body, Mode=OneWay}" Value=""><Setter TargetName="Text" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    </DataTemplate.Triggers>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            <!-- Mờ dần ở đáy để biết còn cuộn được. -->
+            <Border Height="32" VerticalAlignment="Bottom" IsHitTestVisible="False" Background="{DynamicResource Fade}" />
+          </Grid>
+
+          <StackPanel x:Name="OverviewPage">
+            <Border Style="{StaticResource CardBox}" Padding="20,22" Visibility="{Binding HasNoSessions, Mode=OneWay, Converter={StaticResource Shown}}">
+              <StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                  <Border Width="40" Height="40" CornerRadius="11" Background="{Binding ClaudeTint, Mode=OneWay}">
+                    <app:AgentMark Width="21" Height="21" Agent="Claude" Brush="{Binding ClaudeBrush, Mode=OneWay}" /></Border>
+                  <Border Width="40" Height="40" CornerRadius="11" Margin="10,0,0,0" Background="{Binding HermesTint, Mode=OneWay}">
+                    <app:AgentMark Width="21" Height="21" Agent="Hermes" Brush="{Binding HermesBrush, Mode=OneWay}" /></Border>
+                </StackPanel>
+                <TextBlock Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,14,0,4" Text="Chưa có phiên nào" />
+                <TextBlock Style="{StaticResource Subtle}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="18" Text="{Binding EmptyText, Mode=OneWay}" />
+                <WrapPanel HorizontalAlignment="Center">
+                  <Button x:Name="ConnectClaude" Style="{StaticResource Command}" Margin="4,14,4,0"
+                          Visibility="{Binding CanConnectClaude, Mode=OneWay, Converter={StaticResource Shown}}"><TextBlock FontWeight="SemiBold" Text="Kết nối Claude Code" /></Button>
+                  <Button x:Name="ConnectHermes" Style="{StaticResource Command}" Margin="4,14,4,0"
+                          Visibility="{Binding CanConnectHermes, Mode=OneWay, Converter={StaticResource Shown}}"><TextBlock FontWeight="SemiBold" Text="Kết nối Hermes" /></Button>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBox}" Visibility="{Binding HasSessions, Mode=OneWay, Converter={StaticResource Shown}}">
+              <StackPanel>
+                <Border x:Name="FirstSession" Cursor="Hand" Background="Transparent" Padding="15,15,15,15">
+                  <DockPanel>
+                    <ContentControl Focusable="False" VerticalAlignment="Top" Margin="0,1,14,0" Content="{Binding First, Mode=OneWay}" ContentTemplate="{StaticResource Avatar}" />
+                    <StackPanel>
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" FontWeight="SemiBold" Text="{Binding FirstStatus, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource Title}" FontSize="15" Text="{Binding First.Project, Mode=OneWay}" />
+                      </DockPanel>
+                      <TextBlock Style="{StaticResource Subtle}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Text="{Binding First.Detail, Mode=OneWay}" />
+                      <ContentControl Margin="0,11,0,0" Focusable="False" Content="{Binding First, Mode=OneWay}" ContentTemplate="{StaticResource Steps}"
+                                      Visibility="{Binding First.HasTasks, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource Shown}}" />
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+                <ItemsControl x:Name="OtherSessions" ItemsSource="{Binding Others, Mode=OneWay}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border x:Name="Line" Background="Transparent" Cursor="Hand" Margin="15,0" Padding="0,11" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}">
+                        <DockPanel>
+                          <ContentControl Focusable="False" Margin="0,0,14,0" Content="{Binding}" ContentTemplate="{StaticResource Avatar}" />
+                          <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Top" FontWeight="SemiBold" Text="{Binding Status, Mode=OneWay}" Foreground="{Binding Brush, Mode=OneWay}" />
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Project, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" Text="{Binding Detail, Mode=OneWay}" />
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <UniformGrid Rows="1" Margin="0,8,-8,0">
+              <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Subtle}" Text="CPU" />
+                  <TextBlock Style="{StaticResource Metric}" Text="{Binding CpuText, Mode=OneWay}" />
+                  <app:Sparkline Height="30" Brush="{Binding CpuBrush, Mode=OneWay}" Values="{Binding CpuHistory, Mode=OneWay}" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Subtle}" Text="GPU" />
+                  <TextBlock Style="{StaticResource Metric}" Text="{Binding GpuText, Mode=OneWay}" />
+                  <app:Sparkline Height="30" Brush="{Binding GpuBrush, Mode=OneWay}" Values="{Binding GpuHistory, Mode=OneWay}" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Subtle}" Text="RAM" />
+                  <TextBlock Style="{StaticResource Metric}" Text="{Binding MemoryText, Mode=OneWay}" />
+                  <app:Sparkline Height="30" Brush="{Binding MemoryBrush, Mode=OneWay}" Values="{Binding MemoryHistory, Mode=OneWay}" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <DockPanel Margin="4,13,4,0" LastChildFill="False">
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE74B;" />
+              <TextBlock Style="{StaticResource Subtle}" Margin="6,0,0,0" MinWidth="64" Text="{Binding DownText, Mode=OneWay}" />
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE74A;" />
+              <TextBlock Style="{StaticResource Subtle}" Margin="6,0,0,0" Text="{Binding UpText, Mode=OneWay}" />
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Subtle}" Text="{Binding BatteryText, Mode=OneWay}" />
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" FontSize="16" Margin="0,0,7,0" Text="{Binding BatteryIcon, Mode=OneWay}" />
+            </DockPanel>
+          </StackPanel>
+        </StackPanel>
+
+        <DockPanel x:Name="Message" Visibility="Collapsed" Background="Transparent" Cursor="Hand">
+          <Grid Width="36" VerticalAlignment="Top" Margin="2,3,14,0">
+            <Image Source="{Binding ToastIcon, Mode=OneWay}" Width="36" Height="36" RenderOptions.BitmapScalingMode="HighQuality" />
+            <TextBlock Style="{StaticResource Icon}" FontSize="22" Text="&#xEA8F;" Visibility="{Binding HasNoToastIcon, Mode=OneWay, Converter={StaticResource Shown}}" />
+          </Grid>
+          <Button x:Name="CloseMessage" DockPanel.Dock="Right" Style="{StaticResource Flat}" Width="28" Height="28" VerticalAlignment="Top" Margin="8,-3,-3,0"
+                  AutomationProperties.Name="Đóng thông báo"><TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="11" /></Button>
+          <StackPanel>
+            <TextBlock Style="{StaticResource Subtle}" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding Toast.App, Mode=OneWay}" />
+            <TextBlock Style="{StaticResource Title}" Text="{Binding Toast.Title, Mode=OneWay}" />
+            <TextBlock Style="{StaticResource Subtle}" Margin="0,1,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="100" Text="{Binding Toast.Body, Mode=OneWay}" />
+          </StackPanel>
+        </DockPanel>
+
+        <StackPanel x:Name="Notice" Visibility="Collapsed">
+          <DockPanel Margin="2,2,2,16">
+            <ContentControl Focusable="False" VerticalAlignment="Top" Margin="0,1,16,0" Content="{Binding Alert, Mode=OneWay}" ContentTemplate="{StaticResource Avatar}" />
+            <StackPanel>
+              <TextBlock Style="{StaticResource Title}" FontSize="15" Text="{Binding Alert.Title, Mode=OneWay}" />
+              <DockPanel Margin="0,2,0,0">
+                <TextBlock FontWeight="SemiBold" VerticalAlignment="Top" Margin="0,0,8,0" Text="{Binding Alert.Project, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource Subtle}" VerticalAlignment="Top" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="50" Text="{Binding Alert.Message, Mode=OneWay}" />
+              </DockPanel>
+            </StackPanel>
+          </DockPanel>
+          <DockPanel>
+            <Button x:Name="Dismiss" DockPanel.Dock="Right" Style="{StaticResource Command}" MinWidth="96"><TextBlock Text="Đóng" /></Button>
+            <Button x:Name="OpenSession" Style="{StaticResource Command}" Margin="0,0,8,0" Background="{Binding Alert.Brush, Mode=OneWay}"
+                    Visibility="{Binding Alert.CanOpen, Mode=OneWay, Converter={StaticResource Shown}}">
+              <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource OnAccent}" Text="Mở cuộc trò chuyện" /></Button>
+          </DockPanel>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

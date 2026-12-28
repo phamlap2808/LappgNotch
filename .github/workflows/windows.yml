@@ -1,0 +1,68 @@
+name: Windows
+
+on:
+  push:
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Windows 11 thật (không phải Windows Server) để kiểm tra đúng thanh tác vụ của người dùng.
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test Tests
+      - run: dotnet publish LappgNotch -c Release -o publish
+      # Máy ảo mới còn dừng ở màn hình thiết lập lần đầu, phủ kín màn hình nền.
+      - name: Skip the first-run screen
+        shell: pwsh
+        run: |
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          Get-Process | Where-Object MainWindowTitle | Select-Object Name, MainWindowTitle | Out-String
+          Stop-Process -Name WWAHost, UserOOBEBroker, WebExperienceHostApp, CloudExperienceHost* -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+          Start-Sleep 5
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+          Start-Sleep 12
+          # Menu Start tự mở ở lần đăng nhập đầu và che mất app.
+          (New-Object -ComObject WScript.Shell).SendKeys('{ESC}')
+          Start-Sleep 1
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Sleep 2
+          exit 0
+      - name: Install Claude Code
+        shell: pwsh
+        run: npm install -g @anthropic-ai/claude-code; claude --version
+      - name: Self-test on the real taskbar
+        shell: pwsh
+        env:
+          LAPPG_TEST_CLAUDE: 1
+        run: |
+          $env:LAPPG_TEST_PLUGIN = "$PWD\Tests\drive_plugin.py"
+          $app = Start-Process publish/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots" -PassThru
+          if (-not $app.WaitForExit(480000)) { $app.Kill(); Write-Error 'Self-test timed out' }
+          if (Test-Path shots/report.txt) { Get-Content shots/report.txt }
+          else {
+            Write-Host "No report, exit code $($app.ExitCode)"
+            Start-Sleep 3
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object Message
+            exit 1
+          }
+          if ($app.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: windows/shots
+          if-no-files-found: ignore
