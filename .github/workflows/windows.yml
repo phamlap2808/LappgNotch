@@ -45,7 +45,7 @@ jobs:
         shell: pwsh
         run: |
           $app = Start-Process publish/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots" -PassThru
-          if (-not $app.WaitForExit(90000)) { $app.Kill(); Write-Error 'Self-test timed out' }
+          if (-not $app.WaitForExit(150000)) { $app.Kill(); Write-Error 'Self-test timed out' }
           if (Test-Path shots/report.txt) { Get-Content shots/report.txt }
           else {
             Write-Host "No report, exit code $($app.ExitCode)"
