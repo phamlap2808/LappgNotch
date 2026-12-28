@@ -20,11 +20,21 @@ public partial class App : Application
     private long flyoutClosedAt;
     private int? occupied;
     private bool isReadingButtons;
+    private ToastInterceptor? toasts;
 
     internal AppModel Model => model;
     internal StripWindow? Strip => strip;
     internal FlyoutWindow? Flyout => flyout;
     internal int? Occupied => occupied;
+    internal ToastInterceptor? Toasts => toasts;
+
+    /// <summary>Hiện thông báo của mọi app ở đây thay cho banner của Windows. Mặc định tắt.</summary>
+    internal bool ReplacesToasts
+    {
+        get => Registry.GetValue(SettingsKey, "ReplacesToasts", 0) is 1;
+        set { Registry.SetValue(SettingsKey, "ReplacesToasts", value ? 1 : 0, RegistryValueKind.DWord); SyncToasts(); }
+    }
+    private const string SettingsKey = @"HKEY_CURRENT_USER\Software\LappgNotch";
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -39,6 +49,7 @@ public partial class App : Application
         Every(TimeSpan.FromSeconds(1.5), ReadButtons);
         Every(TimeSpan.FromSeconds(2), () => model.Apply(sampler.Sample()));
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
+        SyncToasts();
 
         if (e.Args is ["--shots", var folder]) _ = new SelfTest(this, folder).Run();
     }
@@ -46,6 +57,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+        toasts?.Dispose();
         tray?.Dispose();
         base.OnExit(e);
     }
@@ -70,6 +82,9 @@ public partial class App : Application
         menu.Items.Add("Mở bảng theo dõi", null, (_, _) => TogglePanel());
         menu.Items.Add("Thử thông báo", null, (_, _) => ShowAlert());
         menu.Items.Add(new Forms.ToolStripSeparator());
+        var replaces = new Forms.ToolStripMenuItem("Thay thông báo của Windows") { Checked = ReplacesToasts, CheckOnClick = true };
+        replaces.CheckedChanged += (_, _) => ReplacesToasts = replaces.Checked;
+        menu.Items.Add(replaces);
         menu.Items.Add("Thoát LappgNotch", null, (_, _) => Shutdown());
         tray = new() { Icon = System.Drawing.SystemIcons.Application, Text = "LappgNotch", ContextMenuStrip = menu, Visible = true };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) TogglePanel(); };
@@ -108,30 +123,56 @@ public partial class App : Application
         // Bấm vào thanh nhỏ khi bảng đang mở: bảng vừa tự đóng vì mất focus, đừng mở lại.
         if (flyout is not null) { flyout.Close(); return; }
         if (Environment.TickCount64 - flyoutClosedAt < 250) return;
-        Open(isAlert: false);
+        Open(FlyoutKind.Dashboard);
     }
+
+    private void SyncToasts()
+    {
+        if (ReplacesToasts) toasts ??= new(OnToast, () => flyout is null or { Kind: FlyoutKind.Toast });
+        else { toasts?.Dispose(); toasts = null; }
+    }
+
+    private void OnToast(Toast? toast)
+    {
+        if (toast is null)
+        {
+            // Banner hết giờ thì thôi, trừ khi người dùng đang rê chuột đọc.
+            if (flyout is { Kind: FlyoutKind.Toast } old)
+            {
+                if (old.IsMouseOver) old.MouseLeave += (_, _) => old.Close(); else old.Close();
+            }
+            return;
+        }
+        model.Show(toast);
+        if (flyout is not null) return;
+        Open(FlyoutKind.Toast);
+        if (flyout is not null) flyout.MessageClicked += () => { if (toasts?.Open() != true) OpenNotificationCenter(); };
+    }
+
+    private static void OpenNotificationCenter() =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-actioncenter:") { UseShellExecute = true });
 
     internal void ShowAlert()
     {
         flyout?.Close();
         var alert = AppModel.SampleAlert;
         model.Show([alert, .. AppModel.Samples.Skip(1)], alert);
-        Open(isAlert: true);
+        Open(FlyoutKind.Alert);
         alertTimer = new DispatcherTimer(TimeSpan.FromSeconds(12), DispatcherPriority.Normal, (_, _) => flyout?.Close(), Dispatcher);
     }
 
     internal bool KeepsFlyoutOpen { get; set; }
 
-    private void Open(bool isAlert)
+    private void Open(FlyoutKind kind)
     {
         if (Taskbar.Read() is not { } taskbar) return;
-        var window = new FlyoutWindow(model, isAlert) { KeepsOpen = KeepsFlyoutOpen };
+        var window = new FlyoutWindow(model, kind) { KeepsOpen = KeepsFlyoutOpen };
         window.Closed += (_, _) =>
         {
             flyoutClosedAt = Environment.TickCount64;
             alertTimer?.Stop();
             if (flyout == window) flyout = null;
-            if (isAlert) model.Show(AppModel.Samples);
+            if (kind == FlyoutKind.Alert) model.Show(AppModel.Samples);
         };
         flyout = window;
         var anchor = strip is { IsVisible: true } ? strip.Bounds : taskbar.Tray ?? taskbar.Bounds;

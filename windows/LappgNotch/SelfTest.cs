@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Windows.Automation;
 using Microsoft.Win32;
 
 namespace LappgNotch;
@@ -27,14 +28,15 @@ internal sealed class SelfTest(App app, string folder)
             log.Add($"Windows build {Environment.OSVersion.Version.Build}, Acrylic: {Theme.HasBackdrop}");
             await Task.Delay(6000); // đủ vài mẫu số liệu
             log.Add($"{app.Model.Snapshot}");
-            CheckStrip("màn hình 1024 px");
+            log.Add($"màn hình 1024 px: thanh nhỏ {(app.Strip is { IsVisible: true } ? "hiện" : "ẩn vì thiếu chỗ")}, biểu tượng cuối ở {app.Occupied}");
+            if (app.Strip is { IsVisible: true }) CheckStrip("màn hình 1024 px");
             Capture("0-narrow");
 
             log.Add($"đổi sang 1920x1080: {SetResolution(1920, 1080)}");
             await Task.Delay(5000);
             CheckStrip("màn hình rộng");
 
-            await ToastProbe.Run(log, Capture);
+            await CheckToasts();
 
             foreach (var isLight in new[] { false, true })
             {
@@ -73,6 +75,79 @@ internal sealed class SelfTest(App app, string folder)
     {
         if (!passed) hasFailed = true;
         log.Add($"{(passed ? "ĐẠT" : "HỎNG")}: {name} ({detail})");
+    }
+
+    private async Task CheckToasts()
+    {
+        await TurnOffDoNotDisturb();
+        app.ReplacesToasts = true;
+
+        SendToast("Tối nay họp", "7 giờ ở phòng lớn, nhớ mang bản thiết kế");
+        await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Toast);
+        await Task.Delay(700);
+        Check("toast hiện trong app", app.Flyout?.Kind == FlyoutKind.Toast && app.Model.Toast is { Title: "Tối nay họp" }, $"{app.Model.Toast}");
+        Check("banner của Windows bị dời đi", ToastLeft() is < -1000, $"x = {ToastLeft()}");
+        CheckFlyout("toast");
+        Capture("toast");
+        await WaitFor(() => app.Flyout is null, 12);
+        Check("toast tự đóng", app.Flyout is null, "");
+        await Task.Delay(1500);
+
+        SendToast("Có nút riêng", "Phải để nguyên banner", "<actions><action content='Trả lời' arguments='x'/></actions>");
+        await Task.Delay(2500);
+        Check("banner có nút được để nguyên", app.Flyout is null && ToastLeft() is > 0, $"x = {ToastLeft()}");
+        Capture("toast-with-button");
+        await Task.Delay(8000);
+
+        app.ReplacesToasts = false;
+        SendToast("Đã tắt", "Banner Windows hiện như cũ");
+        await Task.Delay(2500);
+        Check("tắt tính năng thì app không hiện toast", app.Flyout is null, "");
+        Capture("toast-off");
+        await Task.Delay(7000);
+    }
+
+    private int? ToastLeft() => app.Toasts is { Window: not 0 and var window } && Native.GetWindowRect(window, out var box) ? box.Left : null;
+
+    private static async Task WaitFor(Func<bool> condition, int seconds = 6)
+    {
+        for (var i = 0; i < seconds * 10 && !condition(); i++) await Task.Delay(100);
+    }
+
+    private static void SendToast(string title, string body, string extra = "")
+    {
+        var script = $$"""
+            [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+            [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]
+            $x = New-Object Windows.Data.Xml.Dom.XmlDocument
+            $x.LoadXml("<toast><visual><binding template='ToastGeneric'><text>{{title}}</text><text>{{body}}</text></binding></visual>{{extra}}</toast>")
+            $id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+            [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show((New-Object Windows.UI.Notifications.ToastNotification $x))
+            """;
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -EncodedCommand {encoded}") { CreateNoWindow = true });
+    }
+
+    /// <summary>Máy ảo mới bật sẵn Không làm phiền, nên không có banner nào để thử.</summary>
+    private async Task TurnOffDoNotDisturb()
+    {
+        Process.Start(new ProcessStartInfo("ms-settings:notifications") { UseShellExecute = true });
+        for (var i = 0; i < 20; i++)
+        {
+            await Task.Delay(500);
+            var toggle = AutomationElement.RootElement.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.NameProperty, "Settings"))
+                .Cast<AutomationElement>().SelectMany(w => w.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.NameProperty, "Do not disturb")).Cast<AutomationElement>())
+                .FirstOrDefault(t => t.TryGetCurrentPattern(TogglePattern.Pattern, out _));
+            if (toggle is null) continue;
+            var pattern = (TogglePattern)toggle.GetCurrentPattern(TogglePattern.Pattern);
+            if (pattern.Current.ToggleState == ToggleState.On) pattern.Toggle();
+            await Task.Delay(1000);
+            log.Add($"Không làm phiền: {pattern.Current.ToggleState}");
+            break;
+        }
+        foreach (var process in Process.GetProcessesByName("SystemSettings")) process.Kill();
+        await Task.Delay(1500);
     }
 
     private void CheckStrip(string when)

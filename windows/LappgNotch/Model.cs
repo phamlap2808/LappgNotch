@@ -80,6 +80,9 @@ internal sealed class AppModel : INotifyPropertyChanged
     /// <summary>Phiên đang cần báo; null thì bảng hiện đầy đủ.</summary>
     public Session? Alert { get; private set; }
 
+    /// <summary>Thông báo của app khác đang hiện.</summary>
+    public Toast? Toast { get; private set; }
+
     public Session? First => Sessions.FirstOrDefault();
     public IEnumerable<Session> Others => Sessions.Skip(1);
     public string CpuText => Format.Percent(Snapshot.Cpu);
@@ -131,6 +134,8 @@ internal sealed class AppModel : INotifyPropertyChanged
         Alert = alert;
         Changed();
     }
+
+    public void Show(Toast toast) { Toast = toast; Changed(); }
 
     /// <summary>Màu chữ phụ thuộc giao diện sáng/tối nên phải đọc lại.</summary>
     public void ThemeChanged()

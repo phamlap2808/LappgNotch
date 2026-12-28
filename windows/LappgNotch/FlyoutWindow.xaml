@@ -79,6 +79,17 @@
           <TextBlock Style="{StaticResource Subtle}" DockPanel.Dock="Right" Text="{Binding BatteryText, Mode=OneWay}" />
         </DockPanel>
       </StackPanel>
+      <DockPanel x:Name="Message" Visibility="Collapsed" Background="Transparent" Cursor="Hand">
+        <TextBlock Style="{StaticResource Glyph}" FontSize="22" Width="36" VerticalAlignment="Top" Margin="0,4,0,0" Text="&#xEA8F;" FontFamily="Segoe Fluent Icons" />
+        <Button x:Name="CloseMessage" DockPanel.Dock="Right" Style="{StaticResource Flat}" Width="28" Height="28" VerticalAlignment="Top" Margin="8,0,0,0"
+                HorizontalContentAlignment="Center" AutomationProperties.Name="Đóng thông báo">
+          <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="11" /></Button>
+        <StackPanel Margin="10,2,0,4">
+          <TextBlock Style="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" Text="{Binding Toast.App, Mode=OneWay}" />
+          <TextBlock FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Toast.Title, Mode=OneWay}" />
+          <TextBlock TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="58" Text="{Binding Toast.Body, Mode=OneWay}" />
+        </StackPanel>
+      </DockPanel>
       <StackPanel x:Name="Notice" Visibility="Collapsed">
         <DockPanel Margin="4,2,4,12">
           <TextBlock Style="{StaticResource Glyph}" FontSize="24" Width="36" Text="{Binding Alert.Glyph, Mode=OneWay}" Foreground="{Binding Alert.Brush, Mode=OneWay}" />

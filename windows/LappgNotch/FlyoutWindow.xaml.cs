@@ -9,24 +9,30 @@ using System.Windows.Media.Animation;
 
 namespace LappgNotch;
 
+internal enum FlyoutKind { Dashboard, Alert, Toast }
+
 /// <summary>Bảng trượt lên từ thanh tác vụ; cũng dùng cho thông báo.</summary>
 internal partial class FlyoutWindow : Window
 {
     private readonly bool isAlert;
     private bool isClosing;
 
-    public FlyoutWindow(AppModel model, bool isAlert)
+    public FlyoutWindow(AppModel model, FlyoutKind kind)
     {
-        this.isAlert = isAlert;
+        Kind = kind;
+        isAlert = kind != FlyoutKind.Dashboard;
         InitializeComponent();
         Theme.Apply(Resources);
         DataContext = model;
         Dashboard.Visibility = isAlert ? Visibility.Collapsed : Visibility.Visible;
-        Notice.Visibility = isAlert ? Visibility.Visible : Visibility.Collapsed;
+        Notice.Visibility = kind == FlyoutKind.Alert ? Visibility.Visible : Visibility.Collapsed;
+        Message.Visibility = kind == FlyoutKind.Toast ? Visibility.Visible : Visibility.Collapsed;
         // Thông báo tự hiện nên không được cướp bàn phím của app đang gõ.
         ShowActivated = !isAlert;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = Top = -10000;
+        CloseMessage.Click += (_, _) => Close();
+        Message.MouseLeftButtonUp += (_, _) => { MessageClicked?.Invoke(); Close(); };
         Dismiss.Click += (_, _) => Close();
         OpenSession.Click += (_, _) => Close(); // bản thử chưa có phiên thật để mở
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
@@ -35,6 +41,8 @@ internal partial class FlyoutWindow : Window
         Deactivated += (_, _) => { if (!isAlert && !isClosing && !KeepsOpen) Close(); };
     }
 
+    public event Action? MessageClicked;
+    public FlyoutKind Kind { get; }
     /// <summary>Chế độ tự chụp ảnh: không đóng khi mất focus.</summary>
     public bool KeepsOpen { get; init; }
     public nint Handle => new WindowInteropHelper(this).Handle;

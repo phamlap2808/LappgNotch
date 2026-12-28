@@ -61,4 +61,13 @@ public class PlacementTests
         Assert.Equal("3:05", Format.Elapsed(TimeSpan.FromSeconds(185)));
         Assert.Equal("1:01:05", Format.Elapsed(TimeSpan.FromSeconds(3665)));
     }
+
+    [Fact]
+    public void ToastsWithControlsAndAgentsStayNative()
+    {
+        Assert.True(Toast.CanReplace("Mail", "Thư mới", hasOwnControls: false));
+        Assert.False(Toast.CanReplace("Teams", "Cuộc gọi đến", hasOwnControls: true));
+        Assert.False(Toast.CanReplace("Claude", "Đã xong", hasOwnControls: false));
+        Assert.False(Toast.CanReplace("Mail", "", hasOwnControls: false));
+    }
 }
