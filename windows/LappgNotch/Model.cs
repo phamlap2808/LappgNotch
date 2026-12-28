@@ -135,7 +135,22 @@ internal sealed class AppModel : INotifyPropertyChanged
         Changed();
     }
 
-    public void Show(Toast toast) { Toast = toast; Changed(); }
+    private readonly History history = new();
+    public IReadOnlyList<HistoryItem> HistoryItems => history.Items;
+    public bool HasHistory => HistoryItems.Count > 0;
+    public bool IsHistoryEmpty => !HasHistory;
+    public string UnreadText => history.Unread.ToString();
+    public bool HasUnread => history.Unread > 0;
+
+    public void Show(Toast toast)
+    {
+        Toast = toast;
+        history.Add(toast, DateTime.Now);
+        Changed();
+    }
+
+    public void MarkHistoryRead() { if (HasUnread) { history.MarkRead(); Changed(); } }
+    public void ClearHistory() { history.Clear(); Changed(); }
 
     /// <summary>Màu chữ phụ thuộc giao diện sáng/tối nên phải đọc lại.</summary>
     public void ThemeChanged()

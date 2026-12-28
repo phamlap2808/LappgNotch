@@ -47,6 +47,12 @@ internal sealed class SelfTest(App app, string folder)
                 await Task.Delay(1500);
                 CheckFlyout($"bảng {name}");
                 Capture($"{name}-panel");
+                app.Flyout?.ShowHistory(true);
+                await Task.Delay(700);
+                CheckFlyout($"lịch sử {name}");
+                Check($"lịch sử {name} có thông báo", app.Model.HistoryItems.Any(item => item.Toast.Title == "Tối nay họp") && !app.Model.HasUnread,
+                    $"{app.Model.HistoryItems.Count} mục");
+                Capture($"{name}-history");
                 app.TogglePanel();
                 app.ShowAlert();
                 await Task.Delay(1500);

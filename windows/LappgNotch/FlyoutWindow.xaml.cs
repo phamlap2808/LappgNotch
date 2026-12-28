@@ -31,6 +31,12 @@ internal partial class FlyoutWindow : Window
         ShowActivated = !isAlert;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = Top = -10000;
+        OverviewTab.Click += (_, _) => ShowHistory(false);
+        HistoryTab.Click += (_, _) => ShowHistory(true);
+        ClearHistory.Click += (_, _) => { model.ClearHistory(); ShowHistory(true); };
+        model.PropertyChanged += OnModelChanged;
+        Closed += (_, _) => model.PropertyChanged -= OnModelChanged;
+        ShowHistory(false);
         CloseMessage.Click += (_, _) => Close();
         Message.MouseLeftButtonUp += (_, _) => { MessageClicked?.Invoke(); Close(); };
         Dismiss.Click += (_, _) => Close();
@@ -39,6 +45,23 @@ internal partial class FlyoutWindow : Window
         Closing += (_, _) => isClosing = true;
         // Bấm ra ngoài thì đóng, như bảng cài đặt nhanh.
         Deactivated += (_, _) => { if (!isAlert && !isClosing && !KeepsOpen) Close(); };
+    }
+
+    /// <summary>Đổi giữa tab tổng quan và tab lịch sử thông báo.</summary>
+    public void ShowHistory(bool isHistory)
+    {
+        var model = (AppModel)DataContext;
+        HistoryPage.Visibility = isHistory ? Visibility.Visible : Visibility.Collapsed;
+        OverviewPage.Visibility = isHistory ? Visibility.Collapsed : Visibility.Visible;
+        ClearHistory.Visibility = isHistory && model.HasHistory ? Visibility.Visible : Visibility.Collapsed;
+        (isHistory ? HistoryTab : OverviewTab).SetResourceReference(BackgroundProperty, "Button");
+        (isHistory ? OverviewTab : HistoryTab).Background = Brushes.Transparent;
+        if (isHistory) model.MarkHistoryRead();
+    }
+
+    private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (HistoryPage.IsVisible) ((AppModel)DataContext).MarkHistoryRead();
     }
 
     public event Action? MessageClicked;

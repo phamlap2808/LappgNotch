@@ -70,4 +70,15 @@ public class PlacementTests
         Assert.False(Toast.CanReplace("Claude", "Đã xong", hasOwnControls: false));
         Assert.False(Toast.CanReplace("Mail", "", hasOwnControls: false));
     }
+
+    [Fact]
+    public void HistoryKeepsNewestFirstWithinCapacity()
+    {
+        var history = new History();
+        for (var i = 1; i <= 130; i++) history.Add(new Toast("Mail", $"{i}", ""), DateTime.Now);
+        Assert.Equal(History.Capacity, history.Items.Count);
+        Assert.Equal("130", history.Items[0].Toast.Title);
+        history.MarkRead();
+        Assert.Equal(0, history.Unread);
+    }
 }

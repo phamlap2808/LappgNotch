@@ -30,6 +30,42 @@
   <Border Background="{DynamicResource Panel}">
     <Grid x:Name="Body" Margin="12">
       <StackPanel x:Name="Dashboard">
+        <DockPanel Margin="0,0,0,10" LastChildFill="False">
+          <Button x:Name="OverviewTab" Style="{StaticResource Flat}" Padding="12,5"><TextBlock Text="Tổng quan" FontWeight="SemiBold" /></Button>
+          <Button x:Name="HistoryTab" Style="{StaticResource Flat}" Padding="12,5" Margin="4,0,0,0">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Thông báo" FontWeight="SemiBold" />
+              <Border Margin="6,0,0,0" MinWidth="16" Height="16" CornerRadius="8" Background="#C42B1C" Padding="5,0"
+                      Visibility="{Binding HasUnread, Mode=OneWay, Converter={StaticResource Shown}}">
+                <TextBlock Text="{Binding UnreadText, Mode=OneWay}" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" /></Border>
+            </StackPanel></Button>
+          <Button x:Name="ClearHistory" DockPanel.Dock="Right" Style="{StaticResource Flat}" Padding="8,5" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource Subtle}" Text="Xoá hết" /></Button>
+        </DockPanel>
+        <Grid x:Name="HistoryPage" Visibility="Collapsed" Height="300">
+          <TextBlock Style="{StaticResource Subtle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="280"
+                     Visibility="{Binding IsHistoryEmpty, Mode=OneWay, Converter={StaticResource Shown}}"
+                     Text="Chưa có thông báo nào. Bật “Thay thông báo của Windows” ở biểu tượng LappgNotch trong khay hệ thống để lưu thông báo của mọi app." />
+          <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False">
+            <ItemsControl ItemsSource="{Binding HistoryItems, Mode=OneWay}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="{DynamicResource Button}" CornerRadius="6" Padding="12,9" Margin="0,0,0,6">
+                    <StackPanel>
+                      <DockPanel>
+                        <TextBlock Style="{StaticResource Subtle}" DockPanel.Dock="Right" Text="{Binding When, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" Text="{Binding Toast.App, Mode=OneWay}" />
+                      </DockPanel>
+                      <TextBlock FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,0" Text="{Binding Toast.Title, Mode=OneWay}" />
+                      <TextBlock TextWrapping="Wrap" MaxHeight="130" TextTrimming="CharacterEllipsis" Text="{Binding Toast.Body, Mode=OneWay}" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+        <StackPanel x:Name="OverviewPage">
         <Border Background="{Binding First.Card, Mode=OneWay}" CornerRadius="6" Padding="14,12">
           <StackPanel>
             <DockPanel>
@@ -78,6 +114,7 @@
           <TextBlock Style="{StaticResource Subtle}" Margin="14,0,0,0" Text="{Binding UpText, Mode=OneWay}" />
           <TextBlock Style="{StaticResource Subtle}" DockPanel.Dock="Right" Text="{Binding BatteryText, Mode=OneWay}" />
         </DockPanel>
+        </StackPanel>
       </StackPanel>
       <DockPanel x:Name="Message" Visibility="Collapsed" Background="Transparent" Cursor="Hand">
         <TextBlock Style="{StaticResource Glyph}" FontSize="22" Width="36" VerticalAlignment="Top" Margin="0,4,0,0" Text="&#xEA8F;" FontFamily="Segoe Fluent Icons" />
@@ -87,7 +124,7 @@
         <StackPanel Margin="10,2,0,4">
           <TextBlock Style="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" Text="{Binding Toast.App, Mode=OneWay}" />
           <TextBlock FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Toast.Title, Mode=OneWay}" />
-          <TextBlock TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="58" Text="{Binding Toast.Body, Mode=OneWay}" />
+          <TextBlock TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="100" Text="{Binding Toast.Body, Mode=OneWay}" />
         </StackPanel>
       </DockPanel>
       <StackPanel x:Name="Notice" Visibility="Collapsed">
