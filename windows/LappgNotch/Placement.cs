@@ -13,8 +13,9 @@ public readonly record struct Box(int Left, int Top, int Right, int Bottom)
 /// <summary>Tính chỗ đặt cửa sổ. Không gọi Win32 nên kiểm tra được trên mọi hệ điều hành.</summary>
 public static class Placement
 {
-    /// <summary>Góc trái trên của thanh nhỏ, ngay bên trái khay hệ thống. null khi thanh tác vụ nằm dọc: không đủ chỗ.</summary>
-    public static (int X, int Y)? Strip(Box taskbar, Box? tray, int width, int height, double scale)
+    /// <summary>Góc trái trên của thanh nhỏ, ngay bên trái khay hệ thống. null khi không đủ chỗ.
+    /// `occupied` là mép phải của biểu tượng app cuối cùng.</summary>
+    public static (int X, int Y)? Strip(Box taskbar, Box? tray, int width, int height, double scale, int? occupied = null)
     {
         if (taskbar.Width <= taskbar.Height) return null;
         // Không đọc được khay thì chừa chỗ cho đồng hồ và các biểu tượng.
@@ -22,7 +23,7 @@ public static class Placement
             ? box.Left
             : taskbar.Right - (int)(220 * scale);
         var x = right - (int)(8 * scale) - width;
-        if (x < taskbar.Left) return null;
+        if (x < Math.Max(taskbar.Left, (occupied ?? taskbar.Left) + (int)(8 * scale))) return null;
         return (x, taskbar.Top + (taskbar.Height - height) / 2);
     }
 

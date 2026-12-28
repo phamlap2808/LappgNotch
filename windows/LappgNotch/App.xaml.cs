@@ -18,10 +18,13 @@ public partial class App : Application
     private FlyoutWindow? flyout;
     private DispatcherTimer? alertTimer;
     private long flyoutClosedAt;
+    private int? occupied;
+    private bool isReadingButtons;
 
     internal AppModel Model => model;
     internal StripWindow? Strip => strip;
     internal FlyoutWindow? Flyout => flyout;
+    internal int? Occupied => occupied;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -33,6 +36,7 @@ public partial class App : Application
         AddTrayIcon();
         // Theo thanh tác vụ bằng cách hỏi lại đều đặn: nó tự ẩn, đổi cỡ, đổi màn hình mà không báo cho app khác.
         Every(TimeSpan.FromMilliseconds(200), FollowTaskbar);
+        Every(TimeSpan.FromSeconds(1.5), ReadButtons);
         Every(TimeSpan.FromSeconds(2), () => model.Apply(sampler.Sample()));
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
 
@@ -54,6 +58,7 @@ public partial class App : Application
 
     private void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) => Dispatcher.BeginInvoke(() =>
     {
+        model.ThemeChanged();
         if (strip is not null) Theme.Apply(strip.Resources);
         if (flyout is not null) Theme.Apply(flyout.Resources);
     });
@@ -87,7 +92,15 @@ public partial class App : Application
             strip.Clicked += TogglePanel;
             strip.Show();
         }
-        strip.Follow(taskbar);
+        strip.Follow(taskbar, occupied);
+    }
+
+    private async void ReadButtons()
+    {
+        if (isReadingButtons || Taskbar.Read() is not { } taskbar) return;
+        isReadingButtons = true;
+        try { occupied = await Task.Run(() => TaskbarButtons.RightEdge(taskbar)); }
+        finally { isReadingButtons = false; }
     }
 
     internal void TogglePanel()

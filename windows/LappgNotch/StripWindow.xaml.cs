@@ -40,15 +40,31 @@ internal partial class StripWindow : Window
         Native.SetWindowLongPtr(Handle, Native.GwlExStyle, style | Native.WsExNoActivate | Native.WsExToolWindow);
     }
 
-    /// <summary>Đặt lại vị trí theo thanh tác vụ. Trả về false khi không có chỗ để hiện.</summary>
-    public bool Follow(Taskbar taskbar)
+    private int fullWidth;
+
+    /// <summary>Thiếu chỗ thì bỏ phần chữ, chỉ còn ba vạch và biểu tượng trạng thái.</summary>
+    public bool IsCompact { get; private set; }
+
+    /// <summary>Đặt lại vị trí theo thanh tác vụ. Vẫn không đủ chỗ khi đã thu nhỏ thì ẩn hẳn.</summary>
+    public void Follow(Taskbar taskbar, int? occupied)
     {
-        var now = Bounds;
-        var spot = taskbar.IsCovered ? null : Placement.Strip(taskbar.Bounds, taskbar.Tray, now.Width, now.Height, taskbar.Scale);
+        if (!IsCompact) fullWidth = Bounds.Width;
+        // Chừa dư một chút khi mở rộng lại, để không nhảy qua lại ở sát ngưỡng.
+        var fits = Spot(fullWidth + (IsCompact ? (int)(12 * taskbar.Scale) : 0)) is not null;
+        if (fits == IsCompact) SetCompact(!fits);
+        var spot = taskbar.IsCovered ? null : Spot(Bounds.Width);
         Visibility = spot is null ? Visibility.Hidden : Visibility.Visible;
-        if (spot is not { } point) return false;
-        if (point != (now.Left, now.Top))
+        if (spot is { } point && point != (Bounds.Left, Bounds.Top))
             Native.SetWindowPos(Handle, 0, point.X, point.Y, 0, 0, Native.SwpNoSize | Native.SwpNoZOrder | Native.SwpNoActivate);
-        return true;
+
+        (int X, int Y)? Spot(int width) =>
+            Placement.Strip(taskbar.Bounds, taskbar.Tray, width, Bounds.Height, taskbar.Scale, occupied);
+    }
+
+    private void SetCompact(bool isCompact)
+    {
+        IsCompact = isCompact;
+        Percent.Visibility = Status.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        UpdateLayout();
     }
 }

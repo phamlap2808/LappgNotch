@@ -24,6 +24,13 @@ public class PlacementTests
     }
 
     [Fact]
+    public void StripNeverCoversAppIcons()
+    {
+        Assert.NotNull(Placement.Strip(Bottom, Tray, 130, 40, 1, occupied: 1700 - 8 - 130 - 8));
+        Assert.Null(Placement.Strip(Bottom, Tray, 130, 40, 1, occupied: 1700 - 8 - 130 - 7));
+    }
+
+    [Fact]
     public void StripHidesOnVerticalTaskbar() => Assert.Null(Placement.Strip(new(0, 0, 62, 1080), null, 130, 40, 1));
 
     [Fact]

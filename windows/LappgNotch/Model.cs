@@ -18,7 +18,8 @@ internal sealed record Session(
         SessionState.Waiting => "✋", SessionState.Done => "✓", SessionState.Failed => "⚠",
         _ => Agent == Agent.Claude ? "✻" : "◐",
     };
-    public Brush Brush => State switch
+    public Brush Brush => Palette.ForText(BaseBrush);
+    private Brush BaseBrush => State switch
     {
         SessionState.Waiting => Palette.Waiting, SessionState.Done => Palette.Done, SessionState.Failed => Palette.Failed,
         _ => Agent == Agent.Claude ? Palette.Claude : Palette.Hermes,
@@ -33,7 +34,7 @@ internal sealed record Session(
     public IEnumerable<Brush> Steps =>
         Enumerable.Range(0, TasksTotal).Select(i => i < TasksDone ? Brush : Palette.Track);
     public Brush Card => new LinearGradientBrush(
-        Palette.Fade(Brush, 0x42), Palette.Fade(Brush, 0x14), new System.Windows.Point(0, 0), new System.Windows.Point(1, 1));
+        Palette.Fade(BaseBrush, 0x42), Palette.Fade(BaseBrush, 0x14), new System.Windows.Point(0, 0), new System.Windows.Point(1, 1));
 }
 
 /// <summary>Màu dùng chung với bản macOS.</summary>
@@ -42,6 +43,12 @@ internal static class Palette
     public static readonly Brush Cpu = Make(0x5C, 0xCC, 0xFA), Gpu = Make(0x9E, 0xE6, 0x73), Memory = Make(0xFF, 0xC4, 0x54);
     public static readonly Brush Claude = Make(0xED, 0x87, 0x61), Hermes = Make(0xB2, 0x9E, 0xFF);
     public static readonly Brush Waiting = Make(0xFF, 0x9F, 0x2E), Done = Make(0x34, 0xC7, 0x59), Failed = Make(0xFF, 0x5A, 0x52);
+    // Cùng sắc màu nhưng đậm hơn, để chữ nhỏ đọc được trên nền sáng.
+    private static readonly Dictionary<Brush, Brush> OnLight = new()
+    {
+        [Claude] = Make(0xB0, 0x47, 0x22), [Hermes] = Make(0x68, 0x4B, 0xC8),
+        [Waiting] = Make(0xA3, 0x56, 0x00), [Done] = Make(0x17, 0x7A, 0x33), [Failed] = Make(0xC4, 0x2B, 0x1C),
+    };
     public static readonly Brush Track = Make(0x80, 0x80, 0x80, 0x55);
 
     private static SolidColorBrush Make(byte r, byte g, byte b, byte a = 0xFF)
@@ -50,6 +57,8 @@ internal static class Palette
         brush.Freeze();
         return brush;
     }
+
+    public static Brush ForText(Brush brush) => Theme.IsTaskbarDark ? brush : OnLight[brush];
 
     public static Color Fade(Brush brush, byte alpha)
     {
@@ -120,6 +129,13 @@ internal sealed class AppModel : INotifyPropertyChanged
     {
         Sessions = sessions;
         Alert = alert;
+        Changed();
+    }
+
+    /// <summary>Màu chữ phụ thuộc giao diện sáng/tối nên phải đọc lại.</summary>
+    public void ThemeChanged()
+    {
+        Sessions = [.. Sessions.Select(session => session with { })];
         Changed();
     }
 

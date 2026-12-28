@@ -23,9 +23,9 @@
         <Border CornerRadius="2" VerticalAlignment="Bottom" Background="{x:Static app:Palette.Memory}" Height="{Binding MemoryBar, Mode=OneWay}" />
       </Border>
       <!-- Bề rộng cố định để thanh không giật khi con số đổi. -->
-      <TextBlock Text="{Binding CpuText, Mode=OneWay}" Width="34" TextAlignment="Right" FontWeight="SemiBold" />
+      <TextBlock x:Name="Percent" Text="{Binding CpuText, Mode=OneWay}" Width="34" TextAlignment="Right" FontWeight="SemiBold" />
       <TextBlock Style="{StaticResource Glyph}" Margin="10,0,0,0" Text="{Binding First.Glyph, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
-      <TextBlock Margin="5,0,0,0" FontWeight="SemiBold" Text="{Binding StripText, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
+      <TextBlock x:Name="Status" Margin="5,0,0,0" FontWeight="SemiBold" Text="{Binding StripText, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
     </StackPanel>
   </Button>
 </Window>
