@@ -9,11 +9,14 @@ namespace LappgNotch;
 // Phần hiển thị của các kiểu dữ liệu; phần lõi nằm ở SessionStore.cs và History.cs.
 internal sealed partial record Session
 {
-    public string Glyph => State switch
+    /// <summary>Ký hiệu Segoe Fluent Icons của huy hiệu trạng thái.</summary>
+    public string StateIcon => State switch
     {
-        SessionState.Waiting => "✋", SessionState.Done => "✓", SessionState.Failed => "⚠",
-        _ => Agent == Agent.Claude ? "✻" : "◐",
+        SessionState.Waiting => "\uE897", SessionState.Done => "\uE73E", SessionState.Failed => "\uE8C9", _ => "",
     };
+    public bool HasState => StateIcon != "";
+    public Brush AgentBrush => Palette.ForText(Palette.For(Agent));
+    public Brush Tint => Palette.Tint(Agent);
     public Brush Brush => Palette.ForText(BaseBrush);
     private Brush BaseBrush => State switch
     {
@@ -26,20 +29,29 @@ internal sealed partial record Session
         SessionState.Done => BackgroundTasks > 0 ? $"Còn {BackgroundTasks} tác vụ nền" : "Đã xong",
         _ => StartedAt is { } start ? $"Đang chạy {Format.Elapsed(DateTime.Now - start)}" : "Đang chạy",
     };
-    public string Badge => Agent == Agent.Hermes ? "Hermes" : "";
-    public string Progress => TasksTotal > 0 ? $"{TasksDone}/{TasksTotal}" : "";
-    public IEnumerable<Brush> Steps =>
-        Enumerable.Range(0, TasksTotal).Select(i => i < TasksDone ? Brush : Palette.Track);
-    public Brush Card => new LinearGradientBrush(
-        Palette.Fade(BaseBrush, 0x42), Palette.Fade(BaseBrush, 0x14), new System.Windows.Point(0, 0), new System.Windows.Point(1, 1));
+    public bool HasTasks => TasksTotal > 0;
+    public string Progress => HasTasks ? $"{TasksDone}/{TasksTotal} task" : "";
+    public double ProgressValue => HasTasks ? (double)TasksDone / TasksTotal : 0;
+    /// <summary>Mỗi đoạn một task; quá nhiều task thì gộp để đoạn không quá vụn.</summary>
+    public IEnumerable<Brush> Steps
+    {
+        get
+        {
+            var count = Math.Min(TasksTotal, 12);
+            return Enumerable.Range(0, count).Select(i => i < (int)(ProgressValue * count + 1e-9) ? Brush : Brushes.Transparent);
+        }
+    }
 }
 
 internal sealed partial record SessionAlert
 {
-    public string Glyph => Kind switch
+    public string StateIcon => Kind switch
     {
-        AlertKind.NeedsInput => "✋", AlertKind.Failed => "⚠", AlertKind.Info => "ℹ", _ => "✓",
+        AlertKind.NeedsInput => "\uE897", AlertKind.Failed => "\uE8C9", _ => "\uE73E",
     };
+    public bool HasState => true;
+    public Brush AgentBrush => Palette.ForText(Palette.For(Agent));
+    public Brush Tint => Palette.Tint(Agent);
     public Brush Brush => Palette.ForText(Kind switch
     {
         AlertKind.NeedsInput => Palette.Waiting, AlertKind.Failed => Palette.Failed, AlertKind.Done => Palette.Done, _ => Palette.For(Agent),
@@ -50,8 +62,8 @@ internal sealed partial record SessionAlert
 internal sealed partial record HistoryItem
 {
     public ImageSource? Icon => Toast is null ? null : AppLookup.Icon(Toast.App);
-    public string Glyph => Icon is not null ? "" : Alert?.Glyph ?? "🔔";
-    public Brush Brush => Alert?.Brush ?? Palette.ForText(Palette.Done);
+    public bool IsAlert => Alert is not null;
+    public bool IsPlain => !IsAlert && Icon is null;
 }
 
 /// <summary>Màu dùng chung với bản macOS.</summary>
@@ -65,12 +77,12 @@ internal static class Palette
     {
         [Claude] = Make(0xB0, 0x47, 0x22), [Hermes] = Make(0x68, 0x4B, 0xC8),
         [Waiting] = Make(0xA3, 0x56, 0x00), [Done] = Make(0x17, 0x7A, 0x33), [Failed] = Make(0xC4, 0x2B, 0x1C),
+        [Cpu] = Make(0x0B, 0x78, 0xBE), [Gpu] = Make(0x3E, 0x8E, 0x1E), [Memory] = Make(0xB8, 0x74, 0x00),
     };
-    public static readonly Brush Track = Make(0x80, 0x80, 0x80, 0x55);
 
-    private static SolidColorBrush Make(byte r, byte g, byte b, byte a = 0xFF)
+    private static SolidColorBrush Make(byte r, byte g, byte b)
     {
-        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
         brush.Freeze();
         return brush;
     }
@@ -78,6 +90,9 @@ internal static class Palette
     public static Brush For(Agent agent) => agent == Agent.Claude ? Claude : Hermes;
 
     public static Brush ForText(Brush brush) => Theme.IsTaskbarDark ? brush : OnLight[brush];
+
+    /// <summary>Nền nhạt của ảnh đại diện.</summary>
+    public static Brush Tint(Agent agent) => new SolidColorBrush(Fade(ForText(For(agent)), Theme.IsTaskbarDark ? (byte)0x2E : (byte)0x1F));
 
     public static Color Fade(Brush brush, byte alpha)
     {
@@ -89,7 +104,7 @@ internal static class Palette
 /// <summary>Dữ liệu mà cả thanh nhỏ lẫn bảng cùng hiện.</summary>
 internal sealed class AppModel : INotifyPropertyChanged
 {
-    private const int Capacity = 24;
+    public const int Capacity = 30;
     private readonly List<double> cpu = [], gpu = [], memory = [];
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -130,21 +145,33 @@ internal sealed class AppModel : INotifyPropertyChanged
     public string CpuText => Format.Percent(Snapshot.Cpu);
     public string GpuText => Format.Percent(Snapshot.Gpu);
     public string MemoryText => Format.Percent(Snapshot.Memory);
-    public string DownText => "↓ " + Format.Rate(Snapshot.Down);
-    public string UpText => "↑ " + Format.Rate(Snapshot.Up);
-    public string BatteryText => Snapshot.Battery is { } level ? (Snapshot.IsPluggedIn ? "⚡ " : "Pin ") + Format.Percent(level) : "";
+    public string DownText => Format.Rate(Snapshot.Down);
+    public string UpText => Format.Rate(Snapshot.Up);
+    public string BatteryText => Snapshot.Battery is { } level ? Format.Percent(level) : "";
+    /// <summary>Segoe Fluent Icons có sẵn 11 mức pin cho mỗi kiểu.</summary>
+    public string BatteryIcon => Snapshot.Battery is not { } level ? "" : ((char)((int)Math.Round(Math.Clamp(level, 0, 1) * 10) switch
+    {
+        var n when !Snapshot.IsPluggedIn => n < 10 ? 0xE850 + n : 0xE83F,
+        10 => 0xEA93, 9 => 0xE83E, var n => 0xE85A + n,
+    })).ToString();
+    public Brush CpuBrush => Palette.ForText(Palette.Cpu);
+    public Brush GpuBrush => Palette.ForText(Palette.Gpu);
+    public Brush MemoryBrush => Palette.ForText(Palette.Memory);
+    public Brush ClaudeBrush => Palette.ForText(Palette.Claude);
+    public Brush HermesBrush => Palette.ForText(Palette.Hermes);
+    public Brush ClaudeTint => Palette.Tint(Agent.Claude);
+    public Brush HermesTint => Palette.Tint(Agent.Hermes);
     public double CpuBar => Bar(Snapshot.Cpu);
     public double GpuBar => Bar(Snapshot.Gpu);
     public double MemoryBar => Bar(Snapshot.Memory);
-    public IEnumerable<double> CpuHistory => History(cpu);
-    public IEnumerable<double> GpuHistory => History(gpu);
-    public IEnumerable<double> MemoryHistory => History(memory);
+    public IReadOnlyList<double> CpuHistory => [.. cpu];
+    public IReadOnlyList<double> GpuHistory => [.. gpu];
+    public IReadOnlyList<double> MemoryHistory => [.. memory];
     public string StripText => First is { } session
-        ? session.State switch { SessionState.Waiting => "Chờ bạn", SessionState.Failed => "Lỗi", _ => session.Progress }
+        ? session.State switch { SessionState.Waiting => "Chờ bạn", SessionState.Failed => "Dừng vì lỗi", SessionState.Done => "Đã xong",
+            SessionState.Idle => "Sẵn sàng", _ => session.HasTasks ? session.Progress : "Đang chạy" }
         : "";
-    private static double Bar(double? value) => Math.Max(4, 16 * (value ?? 0));
-    private static IEnumerable<double> History(List<double> values) =>
-        Enumerable.Repeat(3.0, Capacity - values.Count).Concat(values.Select(v => Math.Max(3, 28 * v)));
+    private static double Bar(double? value) => Math.Max(5, 20 * (value ?? 0));
 
     public void Apply(Snapshot next)
     {

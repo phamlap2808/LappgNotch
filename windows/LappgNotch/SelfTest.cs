@@ -25,7 +25,7 @@ internal sealed class SelfTest(App app, string folder)
         {
             Directory.CreateDirectory(folder);
             app.KeepsFlyoutOpen = true;
-            log.Add($"Windows build {Environment.OSVersion.Version.Build}, Acrylic: {Theme.HasBackdrop}");
+            log.Add($"Windows build {Environment.OSVersion.Version.Build}");
             await Task.Delay(6000); // đủ vài mẫu số liệu
             log.Add($"{app.Model.Snapshot}");
             log.Add($"màn hình 1024 px: thanh nhỏ {(app.Strip is { IsVisible: true } ? "hiện" : "ẩn vì thiếu chỗ")}, biểu tượng cuối ở {app.Occupied}");

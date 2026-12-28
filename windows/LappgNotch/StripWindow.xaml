@@ -3,29 +3,41 @@
         Title="LappgNotch" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" SizeToContent="WidthAndHeight" UseLayoutRounding="True">
   <!-- Nền gần như trong suốt để cả vùng đều bấm được. -->
-  <Button x:Name="Open" Style="{StaticResource Flat}" Background="#01808080" Height="40" Padding="8,4"
+  <Button x:Name="Open" Style="{StaticResource Flat}" Background="#01808080" Height="40" Padding="10,0"
           AutomationProperties.Name="LappgNotch, mở bảng theo dõi">
     <StackPanel Orientation="Horizontal">
       <StackPanel.Resources>
         <Style x:Key="Track" TargetType="Border">
-          <Setter Property="Width" Value="4" /><Setter Property="Height" Value="16" />
-          <Setter Property="CornerRadius" Value="2" /><Setter Property="Margin" Value="0,0,3,0" />
-          <Setter Property="Background" Value="{x:Static app:Palette.Track}" />
+          <Setter Property="Width" Value="5" /><Setter Property="Height" Value="20" />
+          <Setter Property="CornerRadius" Value="2.5" /><Setter Property="Margin" Value="0,0,3,0" />
+          <Setter Property="Background" Value="{DynamicResource Track}" />
         </Style>
       </StackPanel.Resources>
+      <StackPanel Orientation="Horizontal" Margin="0,0,14,0" Visibility="{Binding HasSessions, Mode=OneWay, Converter={StaticResource Shown}}">
+        <Grid Width="24" Height="24">
+          <app:Ring Value="{Binding First.ProgressValue, Mode=OneWay}" Brush="{Binding First.Brush, Mode=OneWay}" Track="{DynamicResource Track}" />
+          <app:AgentMark Width="11" Height="11" Agent="{Binding First.Agent, Mode=OneWay}" Brush="{Binding First.AgentBrush, Mode=OneWay}" />
+        </Grid>
+        <!-- Hai dòng như đồng hồ của Windows. -->
+        <StackPanel x:Name="Status" Margin="9,0,0,0" MaxWidth="110" VerticalAlignment="Center">
+          <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding First.Project, Mode=OneWay}" />
+          <TextBlock FontSize="11" Text="{Binding StripText, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
+        </StackPanel>
+      </StackPanel>
       <Border Style="{StaticResource Track}">
-        <Border CornerRadius="2" VerticalAlignment="Bottom" Background="{x:Static app:Palette.Cpu}" Height="{Binding CpuBar, Mode=OneWay}" />
+        <Border CornerRadius="2.5" VerticalAlignment="Bottom" Background="{Binding CpuBrush, Mode=OneWay}" Height="{Binding CpuBar, Mode=OneWay}" />
       </Border>
       <Border Style="{StaticResource Track}">
-        <Border CornerRadius="2" VerticalAlignment="Bottom" Background="{x:Static app:Palette.Gpu}" Height="{Binding GpuBar, Mode=OneWay}" />
+        <Border CornerRadius="2.5" VerticalAlignment="Bottom" Background="{Binding GpuBrush, Mode=OneWay}" Height="{Binding GpuBar, Mode=OneWay}" />
       </Border>
-      <Border Style="{StaticResource Track}">
-        <Border CornerRadius="2" VerticalAlignment="Bottom" Background="{x:Static app:Palette.Memory}" Height="{Binding MemoryBar, Mode=OneWay}" />
+      <Border Style="{StaticResource Track}" Margin="0">
+        <Border CornerRadius="2.5" VerticalAlignment="Bottom" Background="{Binding MemoryBrush, Mode=OneWay}" Height="{Binding MemoryBar, Mode=OneWay}" />
       </Border>
       <!-- Bề rộng cố định để thanh không giật khi con số đổi. -->
-      <TextBlock x:Name="Percent" Text="{Binding CpuText, Mode=OneWay}" Width="34" TextAlignment="Right" FontWeight="SemiBold" />
-      <TextBlock Style="{StaticResource Glyph}" Margin="10,0,0,0" Text="{Binding First.Glyph, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
-      <TextBlock x:Name="Status" Margin="5,0,0,0" FontWeight="SemiBold" Text="{Binding StripText, Mode=OneWay}" Foreground="{Binding First.Brush, Mode=OneWay}" />
+      <StackPanel x:Name="Percent" Margin="8,0,0,0" Width="32" VerticalAlignment="Center">
+        <TextBlock Text="{Binding CpuText, Mode=OneWay}" FontWeight="SemiBold" />
+        <TextBlock Style="{StaticResource Subtle}" FontSize="11" Text="CPU" />
+      </StackPanel>
     </StackPanel>
   </Button>
 </Window>

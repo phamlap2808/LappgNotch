@@ -25,6 +25,8 @@ internal partial class FlyoutWindow : Window
         isAlert = kind != FlyoutKind.Dashboard;
         InitializeComponent();
         Theme.Apply(Resources);
+        // Ở thông báo, ảnh đại diện nằm thẳng trên nền bảng chứ không trên thẻ.
+        Notice.Resources["Cutout"] = Resources["Panel"];
         DataContext = model;
         Dashboard.Visibility = isAlert ? Visibility.Collapsed : Visibility.Visible;
         Notice.Visibility = kind == FlyoutKind.Alert ? Visibility.Visible : Visibility.Collapsed;
@@ -78,12 +80,11 @@ internal partial class FlyoutWindow : Window
     {
         var model = (AppModel)DataContext;
         // Cùng chiều cao với tab kia để bảng không nhảy khi đổi tab.
-        if (isHistory && OverviewPage.ActualHeight > 0) HistoryPage.Height = OverviewPage.ActualHeight;
+        if (isHistory && OverviewPage.ActualHeight > 0) HistoryPage.Height = Math.Max(OverviewPage.ActualHeight, 300);
         HistoryPage.Visibility = isHistory ? Visibility.Visible : Visibility.Collapsed;
         OverviewPage.Visibility = isHistory ? Visibility.Collapsed : Visibility.Visible;
         ClearHistory.Visibility = isHistory && model.HasHistory ? Visibility.Visible : Visibility.Collapsed;
-        (isHistory ? HistoryTab : OverviewTab).SetResourceReference(BackgroundProperty, "Button");
-        (isHistory ? OverviewTab : HistoryTab).Background = Brushes.Transparent;
+        (isHistory ? HistoryTab : OverviewTab).IsChecked = true;
         if (isHistory) model.MarkHistoryRead();
     }
 
@@ -97,7 +98,10 @@ internal partial class FlyoutWindow : Window
     /// <summary>Chế độ tự chụp ảnh: không đóng khi mất focus.</summary>
     public bool KeepsOpen { get; init; }
     public nint Handle => new WindowInteropHelper(this).Handle;
-    public Box Bounds => Native.GetWindowRect(Handle, out var box) ? box : default;
+    /// <summary>Khung nhìn thấy được, không tính phần chừa cho bóng.</summary>
+    public Box Bounds => Native.GetWindowRect(Handle, out var box)
+        ? new(box.Left + Shadow, box.Top + Shadow, box.Right - Shadow, box.Bottom - Shadow) : default;
+    private int Shadow => (int)Math.Round(Body.Margin.Left * Native.GetDpiForWindow(Handle) / 96);
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -105,14 +109,7 @@ internal partial class FlyoutWindow : Window
         var style = Native.GetWindowLongPtr(Handle, Native.GwlExStyle) | Native.WsExToolWindow;
         if (isAlert) style |= Native.WsExNoActivate;
         Native.SetWindowLongPtr(Handle, Native.GwlExStyle, style);
-
-        HwndSource.FromHwnd(Handle)!.CompositionTarget!.BackgroundColor = Colors.Transparent;
-        SetAttribute(20, Theme.IsTaskbarDark ? 1 : 0); // DWMWA_USE_IMMERSIVE_DARK_MODE
-        SetAttribute(33, 2);                           // DWMWA_WINDOW_CORNER_PREFERENCE: bo tròn
-        if (Theme.HasBackdrop) SetAttribute(38, 3);    // DWMWA_SYSTEMBACKDROP_TYPE: Acrylic
     }
-
-    private void SetAttribute(int attribute, int value) => Native.DwmSetWindowAttribute(Handle, attribute, value, sizeof(int));
 
     public void ShowNear(Box anchor, Taskbar taskbar)
     {
@@ -128,7 +125,7 @@ internal partial class FlyoutWindow : Window
         var slide = new TranslateTransform();
         Body.RenderTransform = slide;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
         Body.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
     }
 
@@ -136,6 +133,6 @@ internal partial class FlyoutWindow : Window
     {
         var size = Bounds;
         var (x, y) = Placement.Flyout(anchor, taskbar.Bounds, taskbar.Monitor, size.Width, size.Height, taskbar.Scale);
-        Native.SetWindowPos(Handle, 0, x, y, 0, 0, Native.SwpNoSize | Native.SwpNoZOrder | Native.SwpNoActivate);
+        Native.SetWindowPos(Handle, 0, x - Shadow, y - Shadow, 0, 0, Native.SwpNoSize | Native.SwpNoZOrder | Native.SwpNoActivate);
     }
 }

@@ -18,18 +18,19 @@ internal static class Theme
     public static void Apply(ResourceDictionary resources)
     {
         var dark = IsTaskbarDark;
-        Set("Text", dark ? 0xFFFFFFFF : 0xE4000000);
-        Set("SubtleText", dark ? 0xC5FFFFFF : 0x9E000000);
-        Set("Line", dark ? 0x18FFFFFF : 0x14000000);
-        Set("Hover", dark ? 0x18FFFFFF : 0x10000000);
-        Set("Button", dark ? 0x1CFFFFFF : 0xB3FFFFFF);
-        // Lớp phủ giữ chữ đọc được dù nền Acrylic có màu gì; đặc hẳn khi Windows không có Acrylic.
-        Set("Panel", HasBackdrop ? (dark ? 0xB82C2C2C : 0xB8F9F9F9) : dark ? 0xFF2C2C2C : 0xFFF9F9F9);
+        Set("Text", dark ? 0xFFFFFFFF : 0xFF1B1B1B);
+        Set("SubtleText", dark ? 0xFFB4B4B4 : 0xFF5F5F5F);
+        Set("Panel", dark ? 0xFF1F1F1F : 0xFFF3F3F3);
+        Set("Card", dark ? 0xFF2A2A2A : 0xFFFFFFFF);
+        Set("Cutout", dark ? 0xFF2A2A2A : 0xFFFFFFFF);
+        Set("Edge", dark ? 0xFF3D3D3D : 0xFFD9D9D9);
+        Set("Line", dark ? 0x12FFFFFF : 0x12000000);
+        Set("Track", dark ? 0x2EFFFFFF : 0x21000000);
+        Set("Hover", dark ? 0x12FFFFFF : 0x0C000000);
+        Set("Button", dark ? 0xFF383838 : 0xFFE4E4E4);
+        Set("OnAccent", dark ? 0xFF1B1B1B : 0xFFFFFFFF);
 
         void Set(string key, long argb) => resources[key] = new SolidColorBrush(Color.FromArgb(
             (byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
     }
-
-    /// <summary>DWMWA_SYSTEMBACKDROP_TYPE có từ Windows 11 22H2.</summary>
-    public static bool HasBackdrop => Environment.OSVersion.Version.Build >= 22621;
 }
