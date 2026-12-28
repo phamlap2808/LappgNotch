@@ -1,0 +1,73 @@
+name: Windows release
+
+# Đóng gói bản Windows từ main rồi tự kiểm tra đúng tệp sẽ phát hành. Máy ARM chạy được cả bản x64.
+on:
+  push:
+    paths: [".github/workflows/windows-release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    env:
+      VERSION: 0.1.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # Không gộp thành một tệp: hook chạy mỗi lần gọi công cụ nên phải khởi động nhanh.
+      - name: Package
+        run: |
+          dotnet publish LappgNotch -c Release -r win-${{ matrix.arch }} --self-contained -p:PublishReadyToRun=true -p:DebugType=none -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o pack/LappgNotch
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item ../LICENSE, README.md pack/LappgNotch
+          Compress-Archive pack/LappgNotch LappgNotch-$env:VERSION-windows-${{ matrix.arch }}.zip
+          Get-Item *.zip | Select-Object Name, Length | Out-String
+          Expand-Archive *.zip unpacked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: windows/*.zip
+      - name: Skip the first-run screen
+        run: |
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          Stop-Process -Name WWAHost, UserOOBEBroker, WebExperienceHostApp, CloudExperienceHost* -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+          Start-Sleep 5
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+          Start-Sleep 12
+          (New-Object -ComObject WScript.Shell).SendKeys('{ESC}')
+          Start-Sleep 1
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Sleep 2
+          exit 0
+      - name: Self-test the packaged app
+        run: |
+          $env:LAPPG_TEST_PLUGIN = "$PWD\Tests\drive_plugin.py"
+          $env:DOTNET_ROOT = 'C:\none'
+          $app = Start-Process unpacked/LappgNotch/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots" -PassThru
+          if (-not $app.WaitForExit(480000)) { $app.Kill(); Write-Error 'Self-test timed out' }
+          if (Test-Path shots/report.txt) { Get-Content shots/report.txt }
+          if ($app.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.arch }}
+          path: windows/shots
+          if-no-files-found: ignore
