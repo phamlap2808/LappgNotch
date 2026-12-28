@@ -20,6 +20,12 @@ public partial class App : Application
     private long flyoutClosedAt;
     private int? occupied;
     private bool isReadingButtons;
+    private readonly SessionStore store = new();
+    private readonly Queue<SessionAlert> alerts = new();
+    private readonly CancellationTokenSource stop = new();
+    private readonly HookInstaller claude = new(HookInstaller.DefaultPath, Environment.ProcessPath!);
+    private readonly HermesInstaller hermes = new(HermesInstaller.DefaultHome);
+    private bool isChangingHermes;
     private ToastInterceptor? toasts;
 
     internal AppModel Model => model;
@@ -42,12 +48,17 @@ public partial class App : Application
         instance = new Mutex(true, "LappgNotch", out var isFirst);
         if (!isFirst) { Shutdown(); return; }
 
-        model.Show(AppModel.Samples);
+        // Tính năng phụ hỏng thì app vẫn chạy: hook và plugin cũ vẫn gửi được sự kiện.
+        try { if (claude.NeedsUpdate) claude.Install(); hermes.Update(); }
+        catch (Exception error) when (IsExpected(error)) { ReadConnections(error.Message); }
+        if (model.ConnectionError is null) ReadConnections();
         AddTrayIcon();
+        HookPipe.Listen(OnHook, stop.Token);
         // Theo thanh tác vụ bằng cách hỏi lại đều đặn: nó tự ẩn, đổi cỡ, đổi màn hình mà không báo cho app khác.
         Every(TimeSpan.FromMilliseconds(200), FollowTaskbar);
         Every(TimeSpan.FromSeconds(1.5), ReadButtons);
         Every(TimeSpan.FromSeconds(2), () => model.Apply(sampler.Sample()));
+        Every(TimeSpan.FromMinutes(1), () => { if (store.Prune(DateTime.Now)) model.Show(store.Sessions); });
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         SyncToasts();
 
@@ -57,6 +68,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+        stop.Cancel();
         toasts?.Dispose();
         tray?.Dispose();
         base.OnExit(e);
@@ -80,8 +92,19 @@ public partial class App : Application
     {
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Mở bảng theo dõi", null, (_, _) => TogglePanel());
-        menu.Items.Add("Thử thông báo", null, (_, _) => ShowAlert());
+        menu.Items.Add("Thử thông báo", null, (_, _) => Enqueue(new(AlertKind.Info, Agent.Claude, "", "LappgNotch", "Thông báo thử", "Thông báo của trợ lý sẽ hiện ở đây")));
         menu.Items.Add(new Forms.ToolStripSeparator());
+        var toClaude = new Forms.ToolStripMenuItem("Kết nối Claude Code", null, (_, _) => Connect(Agent.Claude, !model.IsClaudeConnected));
+        var toHermes = new Forms.ToolStripMenuItem("Kết nối Hermes", null, (_, _) => Connect(Agent.Hermes, !model.IsHermesConnected));
+        menu.Items.Add(toClaude);
+        menu.Items.Add(toHermes);
+        menu.Opening += (_, _) =>
+        {
+            ReadConnections(model.ConnectionError);
+            (toClaude.Checked, toHermes.Checked) = (model.IsClaudeConnected, model.IsHermesConnected);
+            toHermes.Visible = model.HasHermes || model.IsHermesConnected;
+            toHermes.Enabled = !isChangingHermes;
+        };
         var replaces = new Forms.ToolStripMenuItem("Thay thông báo của Windows") { Checked = ReplacesToasts, CheckOnClick = true };
         replaces.CheckedChanged += (_, _) => ReplacesToasts = replaces.Checked;
         menu.Items.Add(replaces);
@@ -132,7 +155,7 @@ public partial class App : Application
         else { toasts?.Dispose(); toasts = null; }
     }
 
-    private void OnToast(Toast? toast)
+    private async void OnToast(Toast? toast)
     {
         if (toast is null)
         {
@@ -143,8 +166,10 @@ public partial class App : Application
             }
             return;
         }
+        // Lần đầu gặp một app phải dò danh sách app; quá lâu thì hiện trước, biểu tượng tới sau.
+        await Task.WhenAny(AppLookup.Prepare(toast.App), Task.Delay(400));
         model.Show(toast);
-        if (flyout is not null) return;
+        if (flyout is not null || toasts?.Current != toast) return;
         Open(FlyoutKind.Toast);
         if (flyout is not null) flyout.MessageClicked += () => { if (toasts?.Open() != true) OpenNotificationCenter(); };
     }
@@ -152,14 +177,111 @@ public partial class App : Application
     private static void OpenNotificationCenter() =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-actioncenter:") { UseShellExecute = true });
 
-    internal void ShowAlert()
+    // MARK: Claude và Hermes
+
+    /// <summary>Chạy trên luồng nền của pipe: việc dò cửa sổ không được làm khựng giao diện.</summary>
+    private void OnHook(string text)
     {
-        flyout?.Close();
-        var alert = AppModel.SampleAlert;
-        model.Show([alert, .. AppModel.Samples.Skip(1)], alert);
-        Open(FlyoutKind.Alert);
-        alertTimer = new DispatcherTimer(TimeSpan.FromSeconds(12), DispatcherPriority.Normal, (_, _) => flyout?.Close(), Dispatcher);
+        if (AgentEvent.Parse(text) is not { } e) return;
+        if (e.Origin is null && e.ProcessId > 0 && e.Name is ("SessionStart" or "UserPromptSubmit" or "PermissionRequest"))
+        {
+            var (window, app) = ProcessTree.FindWindow(e.ProcessId, e.Name == "UserPromptSubmit");
+            // Phiên chạy trong app Hermes thì mở đúng cuộc trò chuyện thay vì chỉ đưa app ra trước.
+            var link = e.Agent == Agent.Hermes && app.Equals("Hermes", StringComparison.OrdinalIgnoreCase) ? AgentEvent.Link(e.SessionId) : null;
+            if (window != 0) e = e with { Origin = new(link, window) };
+        }
+        Dispatcher.BeginInvoke(() => Receive(e));
     }
+
+    private void Receive(AgentEvent e)
+    {
+        var alert = store.Handle(e, DateTime.Now);
+        model.Show(store.Sessions);
+        // Đã trả lời ở phiên rồi thì không nhắc nữa.
+        if (flyout is { Kind: FlyoutKind.Alert } open && IsAnswered(model.Alert)) open.Close();
+        if (alert is not null) Enqueue(alert);
+    }
+
+    private bool IsAnswered(SessionAlert? alert) =>
+        alert is { Kind: AlertKind.NeedsInput } && !store.IsWaiting(alert.SessionId);
+
+    private void Enqueue(SessionAlert alert)
+    {
+        model.Record(alert);
+        alerts.Enqueue(alert);
+        if (flyout is { Kind: FlyoutKind.Toast }) flyout.Close(); // trợ lý được ưu tiên; toast vẫn còn trong lịch sử
+        else ShowNextAlert();
+    }
+
+    private void ShowNextAlert()
+    {
+        // Bảng đang mở thì người dùng đã thấy phiên và số chưa đọc ở đó.
+        if (flyout is { Kind: FlyoutKind.Dashboard }) { alerts.Clear(); return; }
+        if (flyout is not null) return;
+        while (alerts.TryDequeue(out var alert))
+        {
+            if (IsAnswered(alert) || IsFullScreen()) continue;
+            model.Show(alert);
+            Open(FlyoutKind.Alert);
+            var isUrgent = alert.Kind is AlertKind.NeedsInput or AlertKind.Failed;
+            (isUrgent ? System.Media.SystemSounds.Exclamation : System.Media.SystemSounds.Asterisk).Play();
+            var seconds = isUrgent ? 12 : alerts.Count > 0 ? 3 : 6;
+            alertTimer = new DispatcherTimer(TimeSpan.FromSeconds(seconds), DispatcherPriority.Normal, (_, _) =>
+            {
+                if (flyout is { IsMouseOver: false }) flyout.Close(); // đang rê chuột đọc thì hỏi lại ở nhịp sau
+            }, Dispatcher);
+            return;
+        }
+    }
+
+    /// <summary>Đang chơi game, xem phim hay trình chiếu toàn màn hình: chỉ ghi vào lịch sử.</summary>
+    private static bool IsFullScreen() => Native.SHQueryUserNotificationState(out var state) == 0 && state is (2 or 3 or 4);
+
+    private static void OpenOrigin(Origin origin)
+    {
+        if (origin.Link is { } link)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link) { UseShellExecute = true });
+                return;
+            }
+            catch (System.ComponentModel.Win32Exception) { } // không có app nào nhận link này
+        }
+        if (!Native.IsWindow(origin.Window)) return;
+        if (Native.IsIconic(origin.Window)) Native.ShowWindow(origin.Window, 9);
+        Native.SetForegroundWindow(origin.Window);
+    }
+
+    private static void OpenHistory(HistoryItem item)
+    {
+        if (item.Alert is { } alert) { if (alert.Origin is { } origin) OpenOrigin(origin); }
+        else if (!AppLookup.Open(item.App)) OpenNotificationCenter();
+    }
+
+    internal async void Connect(Agent agent, bool connect)
+    {
+        string? message = null;
+        try
+        {
+            if (agent == Agent.Claude) { if (connect) claude.Install(); else claude.Uninstall(); }
+            else if (!isChangingHermes)
+            {
+                isChangingHermes = true;
+                try { await Task.Run(connect ? hermes.Install : hermes.Uninstall); }
+                finally { isChangingHermes = false; }
+            }
+        }
+        catch (Exception error) when (IsExpected(error)) { message = error.Message; }
+        ReadConnections(message);
+        if (message is not null) tray?.ShowBalloonTip(5000, $"Không đổi được kết nối {agent}", message, Forms.ToolTipIcon.Warning);
+    }
+
+    private void ReadConnections(string? error = null) =>
+        model.SetConnections(claude.IsInstalled, hermes.IsInstalled, hermes.IsAvailable, error);
+
+    private static bool IsExpected(Exception error) => error is System.IO.IOException or System.IO.InvalidDataException
+        or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception;
 
     internal bool KeepsFlyoutOpen { get; set; }
 
@@ -172,8 +294,11 @@ public partial class App : Application
             flyoutClosedAt = Environment.TickCount64;
             alertTimer?.Stop();
             if (flyout == window) flyout = null;
-            if (kind == FlyoutKind.Alert) model.Show(AppModel.Samples);
+            Dispatcher.BeginInvoke(ShowNextAlert);
         };
+        window.OriginClicked += OpenOrigin;
+        window.HistoryClicked += OpenHistory;
+        window.ConnectClicked += agent => Connect(agent, true);
         flyout = window;
         var anchor = strip is { IsVisible: true } ? strip.Bounds : taskbar.Tray ?? taskbar.Bounds;
         window.ShowNear(anchor, taskbar);

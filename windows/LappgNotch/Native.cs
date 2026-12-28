@@ -28,6 +28,27 @@ internal static unsafe partial class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct CounterItem { public nint Name; public uint Status; public double Value; }
 
+    /// <summary>PROCESSENTRY32W.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ProcessEntry
+    {
+        public uint Size, Usage, Id; public nint Heap; public uint Module, Threads, Parent; public int Priority; public uint Flags;
+        public fixed char Name[260];
+    }
+
+    [LibraryImport("kernel32")] public static partial nint CreateToolhelp32Snapshot(uint flags, uint process);
+    [LibraryImport("kernel32", EntryPoint = "Process32FirstW")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool Process32First(nint snapshot, ref ProcessEntry entry);
+    [LibraryImport("kernel32", EntryPoint = "Process32NextW")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool Process32Next(nint snapshot, ref ProcessEntry entry);
+    [LibraryImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool CloseHandle(nint handle);
+    [LibraryImport("kernel32", EntryPoint = "WaitNamedPipeW", StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool WaitNamedPipe(string name, uint timeout);
+    [LibraryImport("gdi32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DeleteObject(nint item);
+    [LibraryImport("user32")] public static partial nint GetForegroundWindow();
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetForegroundWindow(nint window);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ShowWindow(nint window, int command);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsIconic(nint window);
     [LibraryImport("user32", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint FindWindow(string? className, string? title);
     [LibraryImport("user32", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]

@@ -3,8 +3,12 @@
 
 namespace LappgNotch;
 
-internal sealed record HistoryItem(Toast Toast, DateTime Time)
+/// <summary>Một thông báo đã hiện: của app khác (Toast) hoặc của trợ lý (Alert).</summary>
+internal sealed partial record HistoryItem(Toast? Toast, SessionAlert? Alert, DateTime Time)
 {
+    public string App => Toast?.App ?? $"{Alert!.Agent} · {Alert.Project}";
+    public string Title => Toast?.Title ?? Alert!.Title;
+    public string Body => Toast?.Body ?? Alert!.Message;
     public string When => Time.Date == DateTime.Today ? $"{Time:HH:mm}" : $"{Time:d/M HH:mm}";
 }
 
@@ -17,11 +21,19 @@ internal sealed class History
     public IReadOnlyList<HistoryItem> Items => [.. items];
     public int Unread { get; private set; }
 
-    public void Add(Toast toast, DateTime time)
+    public void Add(HistoryItem item)
     {
-        items.Insert(0, new(toast, time));
+        items.Insert(0, item);
         if (items.Count > Capacity) items.RemoveAt(Capacity);
         Unread = Math.Min(Unread + 1, items.Count);
+    }
+
+    public void Remove(HistoryItem item)
+    {
+        var index = items.FindIndex(other => ReferenceEquals(other, item));
+        if (index < 0) return;
+        items.RemoveAt(index);
+        if (index < Unread) Unread--;
     }
 
     public void MarkRead() => Unread = 0;

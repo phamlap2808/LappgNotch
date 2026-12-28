@@ -6,12 +6,8 @@ using System.Windows.Media;
 
 namespace LappgNotch;
 
-internal enum Agent { Claude, Hermes }
-internal enum SessionState { Working, Waiting, Done, Failed }
-
-internal sealed record Session(
-    Agent Agent, string Project, string Detail, SessionState State,
-    string? Host = null, DateTime? StartedAt = null, int TasksDone = 0, int TasksTotal = 0)
+// Phần hiển thị của các kiểu dữ liệu; phần lõi nằm ở SessionStore.cs và History.cs.
+internal sealed partial record Session
 {
     public string Glyph => State switch
     {
@@ -22,19 +18,40 @@ internal sealed record Session(
     private Brush BaseBrush => State switch
     {
         SessionState.Waiting => Palette.Waiting, SessionState.Done => Palette.Done, SessionState.Failed => Palette.Failed,
-        _ => Agent == Agent.Claude ? Palette.Claude : Palette.Hermes,
+        _ => Palette.For(Agent),
     };
     public string Status => State switch
     {
-        SessionState.Waiting => "Chờ bạn", SessionState.Done => "Đã xong", SessionState.Failed => "Lỗi",
+        SessionState.Idle => "Sẵn sàng", SessionState.Waiting => "Chờ bạn", SessionState.Failed => "Lỗi",
+        SessionState.Done => BackgroundTasks > 0 ? $"Còn {BackgroundTasks} tác vụ nền" : "Đã xong",
         _ => StartedAt is { } start ? $"Đang chạy {Format.Elapsed(DateTime.Now - start)}" : "Đang chạy",
     };
-    public string Badge => string.Join(" · ", new[] { Agent == Agent.Hermes ? "Hermes" : null, Host }.OfType<string>());
+    public string Badge => Agent == Agent.Hermes ? "Hermes" : "";
     public string Progress => TasksTotal > 0 ? $"{TasksDone}/{TasksTotal}" : "";
     public IEnumerable<Brush> Steps =>
         Enumerable.Range(0, TasksTotal).Select(i => i < TasksDone ? Brush : Palette.Track);
     public Brush Card => new LinearGradientBrush(
         Palette.Fade(BaseBrush, 0x42), Palette.Fade(BaseBrush, 0x14), new System.Windows.Point(0, 0), new System.Windows.Point(1, 1));
+}
+
+internal sealed partial record SessionAlert
+{
+    public string Glyph => Kind switch
+    {
+        AlertKind.NeedsInput => "✋", AlertKind.Failed => "⚠", AlertKind.Info => "ℹ", _ => "✓",
+    };
+    public Brush Brush => Palette.ForText(Kind switch
+    {
+        AlertKind.NeedsInput => Palette.Waiting, AlertKind.Failed => Palette.Failed, AlertKind.Done => Palette.Done, _ => Palette.For(Agent),
+    });
+    public bool CanOpen => Origin is not null;
+}
+
+internal sealed partial record HistoryItem
+{
+    public ImageSource? Icon => Toast is null ? null : AppLookup.Icon(Toast.App);
+    public string Glyph => Icon is not null ? "" : Alert?.Glyph ?? "🔔";
+    public Brush Brush => Alert?.Brush ?? Palette.ForText(Palette.Done);
 }
 
 /// <summary>Màu dùng chung với bản macOS.</summary>
@@ -58,6 +75,8 @@ internal static class Palette
         return brush;
     }
 
+    public static Brush For(Agent agent) => agent == Agent.Claude ? Claude : Hermes;
+
     public static Brush ForText(Brush brush) => Theme.IsTaskbarDark ? brush : OnLight[brush];
 
     public static Color Fade(Brush brush, byte alpha)
@@ -77,14 +96,37 @@ internal sealed class AppModel : INotifyPropertyChanged
 
     public Snapshot Snapshot { get; private set; } = new(null, null, null, null, null, null, false);
     public IReadOnlyList<Session> Sessions { get; private set; } = [];
-    /// <summary>Phiên đang cần báo; null thì bảng hiện đầy đủ.</summary>
-    public Session? Alert { get; private set; }
+    /// <summary>Thông báo của trợ lý đang hiện.</summary>
+    public SessionAlert? Alert { get; private set; }
 
     /// <summary>Thông báo của app khác đang hiện.</summary>
     public Toast? Toast { get; private set; }
+    public ImageSource? ToastIcon => Toast is null ? null : AppLookup.Icon(Toast.App);
+    public bool HasNoToastIcon => ToastIcon is null;
 
+    private const int ShownSessions = 4;
     public Session? First => Sessions.FirstOrDefault();
-    public IEnumerable<Session> Others => Sessions.Skip(1);
+    /// <summary>Riêng ra vì thời gian chạy đổi liên tục trong khi phiên vẫn thế.</summary>
+    public string FirstStatus => First?.Status ?? "";
+    public IEnumerable<Session> Others => Sessions.Skip(1).Take(ShownSessions - 1);
+    public bool HasSessions => Sessions.Count > 0;
+    public bool HasNoSessions => !HasSessions;
+
+    public bool IsClaudeConnected { get; private set; }
+    public bool IsHermesConnected { get; private set; }
+    public bool HasHermes { get; private set; }
+    public string? ConnectionError { get; private set; }
+    public bool CanConnectClaude => !IsClaudeConnected;
+    public bool CanConnectHermes => HasHermes && !IsHermesConnected;
+    public string EmptyText => ConnectionError ?? (CanConnectClaude || CanConnectHermes
+        ? "Kết nối để thấy phiên và thông báo của trợ lý ở đây."
+        : "Chưa có phiên nào. Phiên đang mở sẵn có thể cần khởi động lại.");
+
+    public void SetConnections(bool claude, bool hermes, bool hasHermes, string? error)
+    {
+        (IsClaudeConnected, IsHermesConnected, HasHermes, ConnectionError) = (claude, hermes, hasHermes, error);
+        Changed();
+    }
     public string CpuText => Format.Percent(Snapshot.Cpu);
     public string GpuText => Format.Percent(Snapshot.Gpu);
     public string MemoryText => Format.Percent(Snapshot.Memory);
@@ -98,16 +140,8 @@ internal sealed class AppModel : INotifyPropertyChanged
     public IEnumerable<double> GpuHistory => History(gpu);
     public IEnumerable<double> MemoryHistory => History(memory);
     public string StripText => First is { } session
-        ? session.State == SessionState.Waiting ? "Chờ bạn" : session.Progress
+        ? session.State switch { SessionState.Waiting => "Chờ bạn", SessionState.Failed => "Lỗi", _ => session.Progress }
         : "";
-    public string AlertTitle => Alert switch
-    {
-        { State: SessionState.Waiting } alert => $"{alert.Agent} cần cấp quyền",
-        { State: SessionState.Failed } alert => $"{alert.Agent} dừng vì lỗi",
-        { } alert => $"{alert.Agent} đã xong",
-        null => "",
-    };
-
     private static double Bar(double? value) => Math.Max(4, 16 * (value ?? 0));
     private static IEnumerable<double> History(List<double> values) =>
         Enumerable.Repeat(3.0, Capacity - values.Count).Concat(values.Select(v => Math.Max(3, 28 * v)));
@@ -128,12 +162,8 @@ internal sealed class AppModel : INotifyPropertyChanged
         if (values.Count > Capacity) values.RemoveAt(0);
     }
 
-    public void Show(IReadOnlyList<Session> sessions, Session? alert = null)
-    {
-        Sessions = sessions;
-        Alert = alert;
-        Changed();
-    }
+    public void Show(IReadOnlyList<Session> sessions) { Sessions = sessions; Changed(); }
+    public void Show(SessionAlert alert) { Alert = alert; Changed(); }
 
     private readonly History history = new();
     public IReadOnlyList<HistoryItem> HistoryItems => history.Items;
@@ -145,10 +175,12 @@ internal sealed class AppModel : INotifyPropertyChanged
     public void Show(Toast toast)
     {
         Toast = toast;
-        history.Add(toast, DateTime.Now);
+        history.Add(new(toast, null, DateTime.Now));
         Changed();
     }
 
+    public void Record(SessionAlert alert) { history.Add(new(null, alert, DateTime.Now)); Changed(); }
+    public void Remove(HistoryItem item) { history.Remove(item); Changed(); }
     public void MarkHistoryRead() { if (HasUnread) { history.MarkRead(); Changed(); } }
     public void ClearHistory() { history.Clear(); Changed(); }
 
@@ -161,15 +193,4 @@ internal sealed class AppModel : INotifyPropertyChanged
 
     /// <summary>Tên rỗng: mọi thuộc tính đều có thể đã đổi.</summary>
     private void Changed() => PropertyChanged?.Invoke(this, new(""));
-
-    // Bản thử chưa nhận sự kiện từ Claude và Hermes nên dùng phiên mẫu.
-    private static readonly DateTime Start = DateTime.Now;
-    public static readonly IReadOnlyList<Session> Samples =
-    [
-        new(Agent.Claude, "shop-web", "Thêm trang thanh toán và viết test", SessionState.Working, null, Start.AddSeconds(-193), 3, 5),
-        new(Agent.Hermes, "data-report", "Tổng hợp số liệu tháng 12", SessionState.Working, "dev-vm", Start.AddSeconds(-76)),
-        new(Agent.Claude, "api-server", "Đã sửa lỗi phân trang, 42 test đều qua", SessionState.Done),
-    ];
-    public static readonly Session SampleAlert =
-        new(Agent.Claude, "shop-web", "Công cụ: Bash", SessionState.Waiting, null, null, 3, 5);
 }

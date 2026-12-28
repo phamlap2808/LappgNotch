@@ -19,6 +19,13 @@ public static class Format
         _ => $"{Math.Round(bytesPerSecond.Value / 1_000_000):0} MB/s",
     };
 
+    public static string Duration(TimeSpan time) => time.TotalSeconds switch
+    {
+        < 60 => $"{Math.Max(1, (int)time.TotalSeconds)} giây",
+        < 3600 => time.Seconds == 0 ? $"{time.Minutes} phút" : $"{time.Minutes} phút {time.Seconds} giây",
+        _ => time.Minutes == 0 ? $"{(int)time.TotalHours} giờ" : $"{(int)time.TotalHours} giờ {time.Minutes} phút",
+    };
+
     public static string Elapsed(TimeSpan time) => time.TotalHours >= 1
         ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}"
         : $"{time.Minutes}:{time.Seconds:00}";

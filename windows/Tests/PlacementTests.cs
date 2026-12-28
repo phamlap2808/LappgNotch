@@ -75,10 +75,15 @@ public class PlacementTests
     public void HistoryKeepsNewestFirstWithinCapacity()
     {
         var history = new History();
-        for (var i = 1; i <= 130; i++) history.Add(new Toast("Mail", $"{i}", ""), DateTime.Now);
+        for (var i = 1; i <= 130; i++) history.Add(new(new Toast("Mail", $"{i}", ""), null, DateTime.Now));
         Assert.Equal(History.Capacity, history.Items.Count);
-        Assert.Equal("130", history.Items[0].Toast.Title);
+        Assert.Equal("130", history.Items[0].Title);
         history.MarkRead();
         Assert.Equal(0, history.Unread);
+        history.Add(new(new Toast("Mail", "mới", ""), null, DateTime.Now));
+        history.Remove(history.Items[1]);
+        Assert.Equal(1, history.Unread);
+        history.Remove(history.Items[0]);
+        Assert.Equal((0, History.Capacity - 2), (history.Unread, history.Items.Count));
     }
 }

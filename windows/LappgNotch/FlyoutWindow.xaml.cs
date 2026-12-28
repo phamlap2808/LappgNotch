@@ -2,6 +2,8 @@
 // Copyright (C) 2026 LappgNotch contributors
 
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -40,11 +42,35 @@ internal partial class FlyoutWindow : Window
         CloseMessage.Click += (_, _) => Close();
         Message.MouseLeftButtonUp += (_, _) => { MessageClicked?.Invoke(); Close(); };
         Dismiss.Click += (_, _) => Close();
-        OpenSession.Click += (_, _) => Close(); // bản thử chưa có phiên thật để mở
+        OpenSession.Click += (_, _) => { if (model.Alert?.Origin is { } origin) OriginClicked?.Invoke(origin); Close(); };
+        FirstSession.MouseLeftButtonUp += (_, _) => OpenOrigin(model.First);
+        OtherSessions.MouseLeftButtonUp += (_, e) => OpenOrigin((e.OriginalSource as FrameworkElement)?.DataContext as Session);
+        HistoryList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnHistoryClick));
+        ConnectClaude.Click += (_, _) => ConnectClicked?.Invoke(Agent.Claude);
+        ConnectHermes.Click += (_, _) => ConnectClicked?.Invoke(Agent.Hermes);
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
         Closing += (_, _) => isClosing = true;
         // Bấm ra ngoài thì đóng, như bảng cài đặt nhanh.
         Deactivated += (_, _) => { if (!isAlert && !isClosing && !KeepsOpen) Close(); };
+    }
+
+    public event Action<Agent>? ConnectClicked;
+    public event Action<Origin>? OriginClicked;
+    public event Action<HistoryItem>? HistoryClicked;
+
+    private void OpenOrigin(Session? session)
+    {
+        if (session?.Origin is not { } origin) return;
+        OriginClicked?.Invoke(origin);
+        Close();
+    }
+
+    private void OnHistoryClick(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not Button { DataContext: HistoryItem item } button) return;
+        if (button.Tag is "remove") { ((AppModel)DataContext).Remove(item); ShowHistory(true); return; }
+        HistoryClicked?.Invoke(item);
+        Close();
     }
 
     /// <summary>Đổi giữa tab tổng quan và tab lịch sử thông báo.</summary>

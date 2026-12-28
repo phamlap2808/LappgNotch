@@ -41,6 +41,8 @@ internal sealed class ToastInterceptor : IDisposable
     }
 
     public nint Window => window;
+    /// <summary>Banner đang được thay; null khi nó đã hết giờ.</summary>
+    public Toast? Current => current;
 
     [UnmanagedCallersOnly]
     private static void OnUncloaked(nint hook, uint kind, nint window, int item, int child, uint thread, uint time) => active?.Check();

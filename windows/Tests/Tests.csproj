@@ -11,6 +11,6 @@
   </ItemGroup>
   <!-- Chỉ phần không gọi Win32, nên chạy được trên macOS. -->
   <ItemGroup>
-    <Compile Include="../LappgNotch/Placement.cs;../LappgNotch/Format.cs;../LappgNotch/Toast.cs;../LappgNotch/History.cs" />
+    <Compile Include="../LappgNotch/Placement.cs;../LappgNotch/Format.cs;../LappgNotch/Toast.cs;../LappgNotch/History.cs;../LappgNotch/AgentEvent.cs;../LappgNotch/SessionStore.cs;../LappgNotch/HookInstaller.cs;../LappgNotch/HermesInstaller.cs" />
   </ItemGroup>
 </Project>

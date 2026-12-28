@@ -37,12 +37,16 @@ internal sealed class SelfTest(App app, string folder)
             CheckStrip("màn hình rộng");
 
             await CheckToasts();
+            await CheckHook();
 
             foreach (var isLight in new[] { false, true })
             {
                 var name = isLight ? "light" : "dark";
                 SetLightTheme(isLight);
                 await Task.Delay(3000);
+                await SendSamples();
+                app.Flyout?.Close();
+                await Task.Delay(500);
                 app.TogglePanel();
                 await Task.Delay(1500);
                 CheckFlyout($"bảng {name}");
@@ -50,15 +54,19 @@ internal sealed class SelfTest(App app, string folder)
                 app.Flyout?.ShowHistory(true);
                 await Task.Delay(700);
                 CheckFlyout($"lịch sử {name}");
-                Check($"lịch sử {name} có thông báo", app.Model.HistoryItems.Any(item => item.Toast.Title == "Tối nay họp") && !app.Model.HasUnread,
+                Check($"lịch sử {name} có thông báo", app.Model.HistoryItems.Any(item => item.Title == "Tối nay họp") && !app.Model.HasUnread,
                     $"{app.Model.HistoryItems.Count} mục");
                 Capture($"{name}-history");
                 app.TogglePanel();
-                app.ShowAlert();
-                await Task.Delay(1500);
+                await Task.Delay(500);
+                await Send(("hook_event_name", "PermissionRequest"), ("session_id", "a"), ("tool_name", "Bash"));
+                await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Alert);
+                await Task.Delay(1000);
                 CheckFlyout($"thông báo {name}");
                 Capture($"{name}-alert");
-                app.Flyout?.Close();
+                await Send(("hook_event_name", "PostToolUse"), ("session_id", "a"), ("tool_name", "Bash"));
+                await WaitFor(() => app.Flyout is null, 3);
+                Check($"đã cấp quyền thì thông báo tự đóng {name}", app.Flyout is null, "");
             }
 
             foreach (var explorer in Process.GetProcessesByName("explorer")) explorer.Kill();
@@ -92,6 +100,7 @@ internal sealed class SelfTest(App app, string folder)
         await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Toast);
         await Task.Delay(700);
         Check("toast hiện trong app", app.Flyout?.Kind == FlyoutKind.Toast && app.Model.Toast is { Title: "Tối nay họp" }, $"{app.Model.Toast}");
+        Check("toast có biểu tượng app", app.Model.ToastIcon is not null, $"{app.Model.Toast?.App}");
         Check("banner của Windows bị dời đi", ToastLeft() is < -1000, $"x = {ToastLeft()}");
         CheckFlyout("toast");
         Capture("toast");
@@ -111,6 +120,48 @@ internal sealed class SelfTest(App app, string folder)
         Check("tắt tính năng thì app không hiện toast", app.Flyout is null, "");
         Capture("toast-off");
         await Task.Delay(7000);
+    }
+
+    /// <summary>Gửi một sự kiện đúng cách Claude Code làm: chạy LappgNotch.exe --hook và đưa JSON vào stdin.</summary>
+    private static async Task<(int Code, string Output, long Time)> Send(params (string Key, object Value)[] fields)
+    {
+        var start = new ProcessStartInfo(Environment.ProcessPath!, HookInstaller.Argument)
+        {
+            RedirectStandardInput = true, RedirectStandardOutput = true, StandardInputEncoding = new System.Text.UTF8Encoding(false),
+        };
+        var watch = Stopwatch.StartNew();
+        using var process = Process.Start(start)!;
+        await process.StandardInput.WriteAsync(System.Text.Json.JsonSerializer.Serialize(fields.ToDictionary(field => field.Key, field => field.Value)));
+        process.StandardInput.Close();
+        var output = await process.StandardOutput.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return (process.ExitCode, output, watch.ElapsedMilliseconds);
+    }
+
+    private static async Task SendSamples()
+    {
+        await Send(("hook_event_name", "UserPromptSubmit"), ("session_id", "c"), ("cwd", @"C:\w\api-server"), ("prompt", "x"));
+        await Send(("hook_event_name", "Stop"), ("session_id", "c"), ("last_assistant_message", "Đã sửa lỗi phân trang, 42 test đều qua"));
+        await Send(("hook_event_name", "UserPromptSubmit"), ("session_id", "hermes:b"), ("agent", "hermes"), ("cwd", @"C:\w\data-report"), ("prompt", "Tổng hợp số liệu tháng 12"));
+        await Send(("hook_event_name", "UserPromptSubmit"), ("session_id", "a"), ("cwd", @"C:\w\shop-web"), ("prompt", "Thêm trang thanh toán và viết test"));
+        for (var i = 1; i <= 5; i++) await Send(("hook_event_name", "TaskCreated"), ("session_id", "a"), ("task_id", $"{i}"), ("task_subject", "t"));
+        for (var i = 1; i <= 3; i++) await Send(("hook_event_name", "TaskCompleted"), ("session_id", "a"), ("task_id", $"{i}"), ("task_subject", "Viết test cho giỏ hàng"));
+        await Task.Delay(500);
+    }
+
+    private async Task CheckHook()
+    {
+        var first = await Send(("hook_event_name", "UserPromptSubmit"), ("session_id", "t"), ("cwd", @"C:\Dự án\thử"), ("prompt", "Xin chào ✻"));
+        await WaitFor(() => app.Model.Sessions.Any(session => session.Id == "t"), 3);
+        var found = app.Model.Sessions.FirstOrDefault(session => session.Id == "t");
+        Check("hook gửi được sự kiện, giữ đúng tiếng Việt", found is { State: SessionState.Working, Project: "thử", Detail: "Xin chào ✻" }, $"{found}");
+        Check("hook không in gì và thoát mã 0", first is { Code: 0, Output: "" }, $"mã {first.Code}, in '{first.Output}'");
+        var times = new List<long>();
+        for (var i = 0; i < 5; i++) times.Add((await Send(("hook_event_name", "PostToolUse"), ("session_id", "t"), ("tool_response", new string('x', 300_000)))).Time);
+        log.Add($"thời gian mỗi hook (ms): {string.Join(", ", times)}");
+        await Send(("hook_event_name", "SessionEnd"), ("session_id", "t"));
+        await WaitFor(() => app.Model.Sessions.All(session => session.Id != "t"), 3);
+        Check("SessionEnd gỡ phiên", app.Model.Sessions.All(session => session.Id != "t"), "");
     }
 
     private int? ToastLeft() => app.Toasts is { Window: not 0 and var window } && Native.GetWindowRect(window, out var box) ? box.Left : null;
