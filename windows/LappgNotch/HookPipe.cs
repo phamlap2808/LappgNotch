@@ -36,6 +36,11 @@ internal static class HookPipe
         return 0;
     }
 
+    private static int accepted, delivered;
+    private static string? lastError;
+    /// <summary>Dùng khi tự kiểm tra, để biết sự kiện dừng lại ở khâu nào.</summary>
+    public static string Status => $"nhận kết nối {accepted}, đã giao {delivered}, lỗi gần nhất: {lastError ?? "không"}";
+
     public static void Send(ReadOnlySpan<byte> data)
     {
         using var pipe = new NamedPipeClientStream(".", Name, PipeDirection.Out);
@@ -66,12 +71,14 @@ internal static class HookPipe
                     next = null;
                     try { await pipe.WaitForConnectionAsync(stop); }
                     catch { await pipe.DisposeAsync(); throw; }
+                    accepted++;
                     // Mở sẵn pipe kế tiếp trước khi đọc, để không lúc nào hook thấy pipe biến mất.
                     try { next = Create(); }
                     finally { queue.Writer.TryWrite(Read(pipe)); }
                 }
-                catch (OperationCanceledException) { }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { await Task.Delay(100, CancellationToken.None); }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+                // Một kết nối hỏng không được làm ngừng cả kênh.
+                catch (Exception error) { lastError = $"{error}"; await Task.Delay(100, CancellationToken.None); }
             }
         }
 
@@ -82,7 +89,14 @@ internal static class HookPipe
         async Task Deliver()
         {
             await foreach (var message in queue.Reader.ReadAllAsync(stop))
-                if (await message is { } text) received(text);
+            {
+                try
+                {
+                    if (await message is { } text) received(text);
+                    delivered++;
+                }
+                catch (Exception error) { lastError = $"{error}"; }
+            }
         }
 
         async Task<string?> Read(NamedPipeServerStream pipe)
@@ -98,7 +112,7 @@ internal static class HookPipe
                 while ((count = await pipe.ReadAsync(buffer, timeout.Token)) > 0 && data.Length < MaxBytes) data.Write(buffer, 0, count);
                 return Encoding.UTF8.GetString(data.GetBuffer(), 0, (int)data.Length);
             }
-            catch (Exception error) when (error is IOException or OperationCanceledException) { return null; }
+            catch (Exception error) when (error is IOException or OperationCanceledException) { lastError = $"{error}"; return null; }
         }
     }
 }

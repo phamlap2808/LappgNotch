@@ -17,6 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x64, arm64]
+        run: [1, 2, 3]
     defaults:
       run:
         shell: pwsh
@@ -26,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -41,7 +42,7 @@ jobs:
           Expand-Archive *.zip unpacked
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-${{ matrix.arch }}
+          name: windows-${{ matrix.arch }}-${{ matrix.run }}
           path: windows/*.zip
       - name: Skip the first-run screen
         run: |
@@ -68,6 +69,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.arch }}
+          name: screenshots-${{ matrix.arch }}-${{ matrix.run }}
           path: windows/shots
           if-no-files-found: ignore

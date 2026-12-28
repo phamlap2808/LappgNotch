@@ -270,7 +270,7 @@ internal sealed class SelfTest(App app, string folder)
             await Send(("hook_event_name", "SessionEnd"), ("session_id", "hermes:p1"));
             await WaitFor(() => app.Model.Sessions.All(session => session.Id != "hermes:p1"), 2);
         }
-        Check("plugin Hermes báo đủ về app", good == rounds, $"{good}/{rounds} lần {bad}");
+        Check("plugin Hermes báo đủ về app", good == rounds, $"{good}/{rounds} lần {bad} | {HookPipe.Status.ReplaceLineEndings(" ")}");
     }
 
     private static async Task<string> Command(string command, int seconds, params (string Key, string Value)[] environment)
