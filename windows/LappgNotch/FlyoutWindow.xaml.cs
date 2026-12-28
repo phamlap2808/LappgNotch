@@ -51,6 +51,8 @@ internal partial class FlyoutWindow : Window
     public void ShowHistory(bool isHistory)
     {
         var model = (AppModel)DataContext;
+        // Cùng chiều cao với tab kia để bảng không nhảy khi đổi tab.
+        if (isHistory && OverviewPage.ActualHeight > 0) HistoryPage.Height = OverviewPage.ActualHeight;
         HistoryPage.Visibility = isHistory ? Visibility.Visible : Visibility.Collapsed;
         OverviewPage.Visibility = isHistory ? Visibility.Collapsed : Visibility.Visible;
         ClearHistory.Visibility = isHistory && model.HasHistory ? Visibility.Visible : Visibility.Collapsed;
@@ -93,7 +95,8 @@ internal partial class FlyoutWindow : Window
         Place(anchor, taskbar);
         // Lần đặt đầu có thể chuyển sang màn hình khác DPI, làm kích thước đổi theo.
         Dispatcher.BeginInvoke(() => { if (!isClosing) Place(anchor, taskbar); });
-        SizeChanged += (_, _) => { if (!isClosing) Place(anchor, taskbar); };
+        // WPF báo đổi cỡ trước khi cửa sổ thật đổi theo, nên phải đợi rồi mới đặt lại.
+        SizeChanged += (_, _) => Dispatcher.BeginInvoke(() => { if (!isClosing) Place(anchor, taskbar); });
         if (!isAlert) Activate();
         if (!SystemParameters.ClientAreaAnimation) return;
         var slide = new TranslateTransform();
