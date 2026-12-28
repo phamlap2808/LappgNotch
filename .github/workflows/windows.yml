@@ -46,7 +46,13 @@ jobs:
         run: |
           $app = Start-Process publish/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots" -PassThru
           if (-not $app.WaitForExit(90000)) { $app.Kill(); Write-Error 'Self-test timed out' }
-          Get-Content shots/report.txt
+          if (Test-Path shots/report.txt) { Get-Content shots/report.txt }
+          else {
+            Write-Host "No report, exit code $($app.ExitCode)"
+            Start-Sleep 3
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object Message
+            exit 1
+          }
           if ($app.ExitCode -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
