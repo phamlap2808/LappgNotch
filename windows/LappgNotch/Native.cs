@@ -54,6 +54,9 @@ internal static unsafe partial class Native
     public static partial nint SendMessageTimeout(nint window, uint message, nint wParam, string lParam, uint flags, uint timeout, out nint result);
     [LibraryImport("user32", EntryPoint = "ChangeDisplaySettingsW")] public static partial int ChangeDisplaySettings(byte* mode, uint flags);
     [LibraryImport("shell32")] public static partial int SHQueryUserNotificationState(out int state);
+    [LibraryImport("user32", EntryPoint = "GetWindowTextW")] public static partial int GetWindowText(nint window, char* text, int length);
+    [LibraryImport("user32")] public static partial void keybd_event(byte key, byte scan, uint flags, nint extra);
+    [LibraryImport("dwmapi")] public static partial int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
     [LibraryImport("dwmapi")] public static partial int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
     [LibraryImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetSystemTimes(out long idle, out long kernel, out long user);
