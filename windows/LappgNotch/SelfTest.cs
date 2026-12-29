@@ -272,8 +272,10 @@ internal sealed class SelfTest(App app, string folder)
         var ip = card.GetIPProperties().UnicastAddresses.First(item => item.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
         var original = NetworkConfigurator.Read(card.Name);
         Check("đọc được cấu hình card", original is { Manual: null }, $"{card.Name}: {original}");
+        var marker = Path.Combine(Path.GetTempPath(), "lappg-network-test");
+        File.WriteAllText(marker, "");
         // Phòng khi app hỏng giữa chừng: sau 3 phút trả về DHCP để máy còn gửi được kết quả.
-        Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c ping -n 180 127.0.0.1 >nul & netsh interface ipv4 set address name={index} source=dhcp & netsh interface ipv4 set dnsservers name={index} source=dhcp") { CreateNoWindow = true });
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c ping -n 180 127.0.0.1 >nul & if exist \"{marker}\" (netsh interface ipv4 set address name={index} source=dhcp & netsh interface ipv4 set dnsservers name={index} source=dhcp)") { CreateNoWindow = true });
         var link = app.Model.Network.Link!;
         var good = new NetworkSettings(new(ip.Address.ToString(), ip.IPv4Mask.ToString(), link.Router!), link.Dns!.Split(',')[0].Trim());
 
@@ -283,7 +285,17 @@ internal sealed class SelfTest(App app, string folder)
         await tools.Apply(new(Guid.NewGuid(), "hỏng", card.Name, good with { Dns = "192.0.2.1" }));
         Check("hồ sơ hỏng thì tự hoàn tác", NetworkConfigurator.Read(card.Name) == good && !NetworkConfigurator.HasCheckpoint && tools.Message?.Contains("trả lại") == true,
             $"{NetworkConfigurator.Read(card.Name)} {tools.Message}");
-        await tools.Apply(new(Guid.NewGuid(), "cũ", card.Name, original!));
+        var seen = new List<string>();
+        var restoring = tools.Apply(new(Guid.NewGuid(), "cũ", card.Name, original!));
+        while (!restoring.IsCompleted)
+        {
+            var now = card.GetIPProperties();
+            seen.Add($"{now.UnicastAddresses.LastOrDefault()?.Address} gw {now.GatewayAddresses.FirstOrDefault()?.Address} dns {now.DnsAddresses.FirstOrDefault()} ra {NetworkMonitor.Primary()}");
+            await Task.WhenAny(restoring, Task.Delay(4000));
+            card = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().First(item => item.Id == card.Id);
+        }
+        log.Add("về DHCP: " + string.Join(" | ", seen));
+        File.Delete(marker);
         Check("về lại DHCP", NetworkConfigurator.Read(card.Name) == original && tools.Message is null, $"{NetworkConfigurator.Read(card.Name)} {tools.Message}");
     }
 

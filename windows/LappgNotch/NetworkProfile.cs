@@ -78,7 +78,8 @@ public enum ProfileResult { Done = 0, RolledBack = 10, NoCard = 11, Unsupported 
 public sealed class ProfileSwitcher(
     string checkpointPath, Func<string, NetworkSettings?> read, Func<string, NetworkSettings, bool> apply, Func<Connectivity> check, Action wait)
 {
-    private const int Attempts = 7;
+    /// <summary>Mỗi lần tối đa 3 giây chờ và 4 giây thử. Windows lấy lại địa chỉ DHCP chậm hơn macOS nên cho thử nhiều hơn.</summary>
+    private const int Attempts = 6;
 
     public ProfileResult Apply(string card, NetworkSettings settings)
     {

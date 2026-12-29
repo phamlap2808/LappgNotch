@@ -190,11 +190,11 @@ internal sealed class NetworkMonitor : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    internal static async Task<Connectivity> Probe(CancellationToken stop)
+    internal static async Task<Connectivity> Probe(CancellationToken stop, int seconds = 10)
     {
         // Mỗi lần một kết nối mới, không cookie; bị chuyển hướng tức là gặp trang đăng nhập nên không đi theo.
         using var handler = new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false };
-        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1 << 20 };
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(seconds), MaxResponseContentBufferSize = 1 << 20 };
         try
         {
             using var response = await client.GetAsync(ProbeUrl, stop);

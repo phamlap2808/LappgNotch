@@ -99,9 +99,12 @@ internal static class NetworkConfigurator
         if (Find(name) is not { } card || Read(name) is not { } current) return false;
         var index = card.GetIPProperties().GetIPv4Properties().Index; // số thay cho tên: khỏi lo bảng mã của netsh
         var netsh = Path.Combine(Environment.SystemDirectory, "netsh.exe");
-        return settings.Commands(current, index).TrueForAll(command => Tool.Run(netsh, command, 30).Code == 0);
+        if (!settings.Commands(current, index).TrueForAll(command => Tool.Run(netsh, command, 30).Code == 0)) return false;
+        // Đổi về DHCP mà không xin lại thì Windows có thể để card không có địa chỉ và DNS.
+        if (settings.Manual is null && current.Manual is not null) Tool.Run(Path.Combine(Environment.SystemDirectory, "ipconfig.exe"), ["/renew", name], 20);
+        return true;
     }
 
     private static Connectivity Check() =>
-        NetworkMonitor.Primary() is null ? Connectivity.None : NetworkMonitor.Probe(CancellationToken.None).GetAwaiter().GetResult();
+        NetworkMonitor.Primary() is null ? Connectivity.None : NetworkMonitor.Probe(CancellationToken.None, 4).GetAwaiter().GetResult();
 }
