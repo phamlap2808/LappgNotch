@@ -11,11 +11,13 @@ internal static class Program
     {
         [HookInstaller.Argument] => HookPipe.Forward(),
         [NetworkConfigurator.ApplyArgument, _] or [NetworkConfigurator.RestoreArgument] => NetworkConfigurator.Run(args),
-        _ => RunApp(),
+        _ => RunApp(args),
     };
 
-    private static int RunApp()
+    private static int RunApp(string[] args)
     {
+        // Trước khi nạp giao diện. Bài tự kiểm tra so với chữ tiếng Việt, trừ khi được gọi bằng LAPPG_LANG=en.
+        if ((App.Language ?? (args is ["--shots", _] ? "vi" : null)) is { } language) Lang.IsVietnamese = language == "vi";
         var app = new App();
         app.InitializeComponent();
         return app.Run();

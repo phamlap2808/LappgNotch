@@ -18,14 +18,14 @@ public sealed record NetworkSettings(ManualAddress? Manual = null, string Dns = 
     public static string JoinDns(string text) => string.Join(',', text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Lỗi đầu tiên tìm thấy; null khi dùng được.</summary>
-    public string? Problem => Malformed ?? (Manual is not null && Dns.Length == 0 ? "Tự nhập IP thì phải nhập cả DNS" : null);
+    public string? Problem => Malformed ?? (Manual is not null && Dns.Length == 0 ? Tr("Tự nhập IP thì phải nhập cả DNS", "A manual IP also needs a DNS server") : null);
 
     /// <summary>Chỉ xét cách viết. Cấu hình cũ của máy có thể thiếu DNS mà vẫn phải trả lại được.</summary>
     public string? Malformed =>
-        Manual is { } manual && !IsIPv4(manual.Address) ? "Địa chỉ IP không hợp lệ"
-        : Manual is { } mask && !IsMask(mask.Mask) ? "Subnet mask không hợp lệ"
-        : Manual is { Router.Length: > 0 } router && !IsIPv4(router.Router) ? "Router không hợp lệ"
-        : Servers.FirstOrDefault(server => !IsIPv4(server)) is { } dns ? $"DNS không hợp lệ: {dns}" : null;
+        Manual is { } manual && !IsIPv4(manual.Address) ? Tr("Địa chỉ IP không hợp lệ", "Invalid IP address")
+        : Manual is { } mask && !IsMask(mask.Mask) ? Tr("Subnet mask không hợp lệ", "Invalid subnet mask")
+        : Manual is { Router.Length: > 0 } router && !IsIPv4(router.Router) ? Tr("Router không hợp lệ", "Invalid router")
+        : Servers.FirstOrDefault(server => !IsIPv4(server)) is { } dns ? Tr($"DNS không hợp lệ: {dns}", $"Invalid DNS server: {dns}") : null;
 
     private static bool IsIPv4(string text) =>
         IPAddress.TryParse(text, out var address) && address.AddressFamily == AddressFamily.InterNetwork && address.ToString() == text;

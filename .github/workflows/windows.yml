@@ -21,7 +21,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test Tests
+      - name: Unit tests in both languages
+        shell: pwsh
+        run: |
+          foreach ($lang in 'vi', 'en') { $env:LAPPG_LANG = $lang; dotnet test Tests; if ($LASTEXITCODE) { exit 1 } }
       - run: dotnet publish LappgNotch -c Release -o publish
       # Máy ảo mới còn dừng ở màn hình thiết lập lần đầu, phủ kín màn hình nền.
       - name: Skip the first-run screen
@@ -60,6 +63,16 @@ jobs:
             Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object Message
             exit 1
           }
+          if ($app.ExitCode -ne 0) { exit 1 }
+      - name: English screenshots
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          LAPPG_LANG: en
+        run: |
+          $app = Start-Process publish/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots\en" -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Error 'English self-test timed out' }
+          Get-Content shots/en/report.txt
           if ($app.ExitCode -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()

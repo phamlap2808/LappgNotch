@@ -19,13 +19,13 @@ internal sealed record VpnRow(VpnService Service)
 internal sealed record ProfileRow(NetworkProfile Profile, bool IsActive, bool IsEnabled)
 {
     public string Name => Profile.Name;
-    public string Summary => $"{Profile.Card} · {Profile.Settings.Manual?.Address ?? "IP tự động"} · {(Profile.Settings.Dns.Length > 0 ? "DNS " + Profile.Settings.Dns.Replace(",", ", ") : "DNS tự động")}";
+    public string Summary => $"{Profile.Card} · {Profile.Settings.Manual?.Address ?? Tr("IP tự động", "Automatic IP")} · {(Profile.Settings.Dns.Length > 0 ? "DNS " + Profile.Settings.Dns.Replace(",", ", ") : Tr("DNS tự động", "Automatic DNS"))}";
 }
 
 internal sealed record WifiRow(WifiNetwork Network, bool IsJoining)
 {
     public string Name => Network.Name;
-    public string Detail => IsJoining ? "Đang nối…" : Network.IsCurrent ? "Đang dùng" : Network.IsKnown ? "Đã lưu" : "";
+    public string Detail => IsJoining ? Tr("Đang nối…", "Joining…") : Network.IsCurrent ? Tr("Đang dùng", "In use") : Network.IsKnown ? Tr("Đã lưu", "Saved") : "";
     /// <summary>Biểu tượng sóng bốn mức của Windows.</summary>
     public string Icon => Network.Signal switch { >= 75 => "\uE701", >= 50 => "\uE874", >= 25 => "\uE873", _ => "\uE872" };
     public bool IsLocked => Network.Security != WifiSecurity.Open;
@@ -57,10 +57,10 @@ internal sealed class NetworkTools : INotifyPropertyChanged
     public bool IsWifiOn => isWifiOn == true;
     public string WifiName => networks.Find(network => network.IsCurrent)?.Name ?? "Wi-Fi";
     public bool HasWifiButton => IsWifiOn;
-    public string WifiButton => confirmsOff ? "Tắt, sẽ mất mạng" : ShowsWifiList ? "Đóng" : "Chọn mạng";
+    public string WifiButton => confirmsOff ? Tr("Tắt, sẽ mất mạng", "Turn off, disconnect") : ShowsWifiList ? Tr("Đóng", "Close") : Tr("Chọn mạng", "Choose network");
     public bool ShowsWifiList { get; private set; }
     public IReadOnlyList<WifiRow> WifiRows { get; private set; } = [];
-    public string WifiHint => needsLocation ? "Windows chỉ cho xem tên Wi-Fi khi bật quyền Vị trí. App không đọc vị trí của bạn." : isScanning ? "Đang tìm Wi-Fi…" : "Không thấy Wi-Fi nào";
+    public string WifiHint => needsLocation ? Tr("Windows chỉ cho xem tên Wi-Fi khi bật quyền Vị trí. App không đọc vị trí của bạn.", "Windows only shows Wi-Fi names when Location access is on. The app does not read your location.") : isScanning ? Tr("Đang tìm Wi-Fi…", "Looking for Wi-Fi…") : Tr("Không thấy Wi-Fi nào", "No Wi-Fi networks found");
     public bool HasWifiHint => WifiRows.Count == 0;
     public bool NeedsLocation => needsLocation;
     public IReadOnlyList<VpnRow> VpnRows { get; private set; } = [];
@@ -158,7 +158,7 @@ internal sealed class NetworkTools : INotifyPropertyChanged
         confirmsOff = false;
         Say(null);
         try { await Task.Run(() => WifiControl.SetPower(turnsOn)); }
-        catch (Win32Exception error) { Say($"Không đổi được Wi-Fi: {error.Message}"); }
+        catch (Win32Exception error) { Say(Tr($"Không đổi được Wi-Fi: {error.Message}", $"Wi-Fi could not be changed: {error.Message}")); }
         await Task.Delay(500);
         Refresh();
     }
@@ -181,7 +181,7 @@ internal sealed class NetworkTools : INotifyPropertyChanged
         Say(null);
         try { networks = await Task.Run(WifiControl.Scan); }
         catch (Win32Exception error) when (error.NativeErrorCode == WifiControl.AccessDenied) { needsLocation = true; networks = []; }
-        catch (Win32Exception error) { Message = $"Không quét được Wi-Fi: {error.Message}"; }
+        catch (Win32Exception error) { Message = Tr($"Không quét được Wi-Fi: {error.Message}", $"Wi-Fi scan failed: {error.Message}"); }
         isScanning = false;
         Rebuild();
     }
@@ -200,8 +200,8 @@ internal sealed class NetworkTools : INotifyPropertyChanged
         joining = row.Name;
         Message = null;
         Rebuild();
-        try { if (!await Task.Run(() => WifiControl.Join(row.Network, password))) Message = $"Không nối được {row.Name}{(password is null ? "" : ", có thể sai mật khẩu")}"; }
-        catch (Win32Exception error) { Message = $"Không nối được {row.Name}: {error.Message}"; }
+        try { if (!await Task.Run(() => WifiControl.Join(row.Network, password))) Message = Tr($"Không nối được {row.Name}{(password is null ? "" : ", có thể sai mật khẩu")}", $"Could not join {row.Name}{(password is null ? "" : ". The password may be wrong")}"); }
+        catch (Win32Exception error) { Message = Tr($"Không nối được {row.Name}: {error.Message}", $"Could not join {row.Name}: {error.Message}"); }
         joining = null;
         Rebuild();
         Refresh();
@@ -220,7 +220,7 @@ internal sealed class NetworkTools : INotifyPropertyChanged
         if (applying is not null) return;
         applying = id;
         NeedsRestore = false;
-        Message = "Đang đổi cấu hình và thử mạng…";
+        Message = Tr("Đang đổi cấu hình và thử mạng…", "Changing settings and testing the network…");
         Rebuild();
         var error = await Task.Run(work);
         applying = null;

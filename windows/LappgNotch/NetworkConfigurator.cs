@@ -65,15 +65,15 @@ internal static class NetworkConfigurator
             return (ProfileResult)process.ExitCode switch
             {
                 ProfileResult.Done => null,
-                ProfileResult.RolledBack => "Cấu hình mới làm mất mạng nên app đã trả lại cấu hình cũ",
-                ProfileResult.NoCard => "Không thấy card mạng của hồ sơ này",
-                ProfileResult.Unsupported => "Card này đang dùng kiểu cấu hình riêng nên app không đổi, để khỏi làm mất nó",
-                ProfileResult.Invalid => "Hồ sơ có địa chỉ không hợp lệ",
-                ProfileResult.NotRestored => "Chưa trả lại được cấu hình cũ",
-                _ => "Windows không nhận cấu hình này; cấu hình cũ vẫn giữ nguyên",
+                ProfileResult.RolledBack => Tr("Cấu hình mới làm mất mạng nên app đã trả lại cấu hình cũ", "The new settings broke the connection, so the app restored the old ones"),
+                ProfileResult.NoCard => Tr("Không thấy card mạng của hồ sơ này", "The network adapter in this profile was not found"),
+                ProfileResult.Unsupported => Tr("Card này đang dùng kiểu cấu hình riêng nên app không đổi, để khỏi làm mất nó", "This adapter uses a special configuration, so the app left it alone"),
+                ProfileResult.Invalid => Tr("Hồ sơ có địa chỉ không hợp lệ", "This profile has an invalid address"),
+                ProfileResult.NotRestored => Tr("Chưa trả lại được cấu hình cũ", "The old settings could not be restored"),
+                _ => Tr("Windows không nhận cấu hình này; cấu hình cũ vẫn giữ nguyên", "Windows rejected these settings; the old ones are unchanged"),
             };
         }
-        catch (Win32Exception error) { return error.NativeErrorCode == Cancelled ? "Bạn chưa cho phép nên app không đổi gì" : error.Message; }
+        catch (Win32Exception error) { return error.NativeErrorCode == Cancelled ? Tr("Bạn chưa cho phép nên app không đổi gì", "Permission was not given, so nothing changed") : error.Message; }
     }
 
     // MARK: Phía tiến trình phụ

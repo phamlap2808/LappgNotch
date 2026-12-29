@@ -25,6 +25,7 @@ internal sealed class SelfTest(App app, string folder)
         {
             Directory.CreateDirectory(folder);
             app.KeepsFlyoutOpen = true;
+            if (!Lang.IsVietnamese) { await CheckEnglish(); return; }
             log.Add($"Windows build {Environment.OSVersion.Version.Build}");
             await Task.Delay(6000); // đủ vài mẫu số liệu
             log.Add($"{app.Model.Snapshot}");
@@ -108,8 +109,72 @@ internal sealed class SelfTest(App app, string folder)
             hasFailed = true;
             log.Add($"LỖI: {error}");
         }
-        File.WriteAllLines(Path.Combine(folder, "report.txt"), log);
-        app.Shutdown(hasFailed ? 1 : 0);
+        finally
+        {
+            File.WriteAllLines(Path.Combine(folder, "report.txt"), log);
+            app.Shutdown(hasFailed ? 1 : 0);
+        }
+    }
+
+    /// <summary>Bản tiếng Anh: chụp từng màn hình và tìm chữ tiếng Việt còn sót.</summary>
+    private async Task CheckEnglish()
+    {
+        log.Add($"1920x1080: {SetResolution(1920, 1080)}");
+        SetLightTheme(false);
+        await Task.Delay(5000);
+        app.TogglePanel();
+        await Task.Delay(1000);
+        CheckNoVietnamese("bảng trống");
+        app.TogglePanel();
+        await SendSamples();
+        app.CloseAlerts();
+        await Task.Delay(500);
+        app.TogglePanel();
+        await Task.Delay(1500);
+        Shot("panel");
+        app.Flyout?.ShowTab(FlyoutTab.History);
+        await Task.Delay(700);
+        Shot("history");
+        foreach (var (state, status) in NetworkSamples())
+        {
+            app.Network!.Fake = status;
+            app.Flyout?.ShowTab(FlyoutTab.Network);
+            await Task.Delay(700);
+            Shot($"network-{state}");
+        }
+        app.Network!.Fake = NetworkSamples()[0].Item2;
+        await CaptureTools("en");
+        app.Network.Fake = null;
+        app.TogglePanel();
+        await Task.Delay(500);
+        await Send(("hook_event_name", "PermissionRequest"), ("session_id", "a"), ("tool_name", "Bash"));
+        await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Alert);
+        await Task.Delay(1000);
+        Check("thông báo tiếng Anh", app.Model.Alert?.Title == "Claude needs permission", $"{app.Model.Alert?.Title}");
+        Shot("alert");
+
+        void Shot(string name)
+        {
+            CheckFlyout($"{name} en");
+            CheckStrip($"{name} en");
+            CheckNoVietnamese(name);
+            Capture($"en-{name}");
+        }
+    }
+
+    private void CheckNoVietnamese(string name)
+    {
+        var found = System.Windows.Application.Current.Windows.Cast<System.Windows.Window>().SelectMany(Texts)
+            .Where(text => text.Any(letter => "ăâđêôơư".Contains(char.ToLowerInvariant(letter)) || letter is >= '\u1EA0' and <= '\u1EF9')).ToList();
+        Check($"{name} không còn tiếng Việt", found.Count == 0, string.Join(" | ", found));
+
+        static IEnumerable<string> Texts(System.Windows.DependencyObject parent)
+        {
+            if (parent is System.Windows.Controls.TextBlock { IsVisible: true } block) yield return block.Text;
+            if (parent is System.Windows.Window window) yield return window.Title;
+            for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+                foreach (var text in Texts(System.Windows.Media.VisualTreeHelper.GetChild(parent, i))) yield return text;
+        }
     }
 
     private void Check(string name, bool passed, string detail)
@@ -199,8 +264,8 @@ internal sealed class SelfTest(App app, string folder)
     }
 
     private static readonly NetworkProfile
-        Home = new(Guid.NewGuid(), "Nhà", "Wi-Fi", new()),
-        Office = new(Guid.NewGuid(), "Công ty", "Wi-Fi", new(new("10.0.0.5", "255.255.255.0", "10.0.0.1"), "10.0.0.2"));
+        Home = new(Guid.NewGuid(), Tr("Nhà", "Home"), "Wi-Fi", new()),
+        Office = new(Guid.NewGuid(), Tr("Công ty", "Office"), "Wi-Fi", new(new("10.0.0.5", "255.255.255.0", "10.0.0.1"), "10.0.0.2"));
 
     private async Task CaptureTools(string name)
     {
@@ -208,9 +273,9 @@ internal sealed class SelfTest(App app, string folder)
         var saved = tools.Profiles;
         tools.Profiles = [Home, Office];
         await Task.Delay(1500);
-        List<WifiNetwork> wifi = [new("Nhà mình 5G", 92, WifiSecurity.Password, true, true), new("Văn phòng", 70, WifiSecurity.Enterprise, true),
-            new("Cà phê góc phố", 55, WifiSecurity.Open, false), new("Hàng xóm", 20, WifiSecurity.Password, false)];
-        List<VpnService> vpns = [new("Tailscale", VpnState.On, true), new("VPN công ty", VpnState.Off, false)];
+        List<WifiNetwork> wifi = [new(Tr("Nhà mình 5G", "Home 5G"), 92, WifiSecurity.Password, true, true), new(Tr("Văn phòng", "Office"), 70, WifiSecurity.Enterprise, true),
+            new(Tr("Cà phê góc phố", "Corner Cafe"), 55, WifiSecurity.Open, false), new(Tr("Hàng xóm", "Neighbor"), 20, WifiSecurity.Password, false)];
+        List<VpnService> vpns = [new("Tailscale", VpnState.On, true), new(Tr("VPN công ty", "Office VPN"), VpnState.Off, false)];
         foreach (var showsList in new[] { false, true })
         {
             tools.Fake(wifi, vpns, showsList);
@@ -224,9 +289,11 @@ internal sealed class SelfTest(App app, string folder)
         window.Topmost = true; // cửa sổ dòng lệnh của máy kiểm tra hay nằm đè lên
         await Task.Delay(1200);
         Capture($"{name}-profiles");
+        if (!Lang.IsVietnamese) CheckNoVietnamese("hồ sơ");
         window.Edit(Office);
         await Task.Delay(700);
         Capture($"{name}-profile-edit");
+        if (!Lang.IsVietnamese) CheckNoVietnamese("sửa hồ sơ");
         window.Close();
         tools.IsFake = false;
         tools.Profiles = saved;
@@ -338,11 +405,11 @@ internal sealed class SelfTest(App app, string folder)
     private static async Task SendSamples()
     {
         await Send(("hook_event_name", "UserPromptSubmit"), ("session_id", "c"), ("cwd", @"C:\w\api-server"), ("prompt", "x"));
-        await Send(("hook_event_name", "Stop"), ("session_id", "c"), ("last_assistant_message", "Đã sửa lỗi phân trang, 42 test đều qua"));
-        await Send(("hook_event_name", "UserPromptSubmit"), ("session_id", "hermes:b"), ("agent", "hermes"), ("cwd", @"C:\w\data-report"), ("prompt", "Tổng hợp số liệu tháng 12"));
-        await Send(("hook_event_name", "UserPromptSubmit"), ("session_id", "a"), ("cwd", @"C:\w\shop-web"), ("prompt", "Thêm trang thanh toán và viết test"));
+        await Send(("hook_event_name", "Stop"), ("session_id", "c"), ("last_assistant_message", Tr("Đã sửa lỗi phân trang, 42 test đều qua", "Fixed the pagination bug, all 42 tests pass")));
+        await Send(("hook_event_name", "UserPromptSubmit"), ("session_id", "hermes:b"), ("agent", "hermes"), ("cwd", @"C:\w\data-report"), ("prompt", Tr("Tổng hợp số liệu tháng 12", "Summarize the December numbers")));
+        await Send(("hook_event_name", "UserPromptSubmit"), ("session_id", "a"), ("cwd", @"C:\w\shop-web"), ("prompt", Tr("Thêm trang thanh toán và viết test", "Add a checkout page and write tests")));
         for (var i = 1; i <= 5; i++) await Send(("hook_event_name", "TaskCreated"), ("session_id", "a"), ("task_id", $"{i}"), ("task_subject", "t"));
-        for (var i = 1; i <= 3; i++) await Send(("hook_event_name", "TaskCompleted"), ("session_id", "a"), ("task_id", $"{i}"), ("task_subject", "Viết test cho giỏ hàng"));
+        for (var i = 1; i <= 3; i++) await Send(("hook_event_name", "TaskCompleted"), ("session_id", "a"), ("task_id", $"{i}"), ("task_subject", Tr("Viết test cho giỏ hàng", "Write tests for the cart")));
         await Task.Delay(500);
     }
 

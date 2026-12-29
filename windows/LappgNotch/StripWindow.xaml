@@ -4,7 +4,7 @@
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" SizeToContent="WidthAndHeight" UseLayoutRounding="True">
   <!-- Nền gần như trong suốt để cả vùng đều bấm được. -->
   <Button x:Name="Open" Style="{StaticResource Flat}" Background="#01808080" Height="40" Padding="10,0"
-          AutomationProperties.Name="LappgNotch, mở bảng theo dõi">
+          AutomationProperties.Name="{app:Tr 'LappgNotch, mở bảng theo dõi', 'LappgNotch, open panel'}">
     <StackPanel Orientation="Horizontal">
       <StackPanel.Resources>
         <Style x:Key="Bar" TargetType="Border">

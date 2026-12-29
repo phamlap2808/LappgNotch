@@ -101,7 +101,7 @@ internal sealed class HermesInstaller(string home)
 
     private void Run(string action)
     {
-        var start = new ProcessStartInfo(Executable ?? throw new InvalidOperationException("Không tìm thấy lệnh hermes trên máy."))
+        var start = new ProcessStartInfo(Executable ?? throw new InvalidOperationException(Tr("Không tìm thấy lệnh hermes trên máy.", "The hermes command was not found on this PC.")))
         {
             ArgumentList = { "plugins", action, PluginName }, CreateNoWindow = true, UseShellExecute = false,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -115,10 +115,10 @@ internal sealed class HermesInstaller(string home)
         if (!process.WaitForExit(120_000))
         {
             process.Kill(entireProcessTree: true);
-            throw new InvalidOperationException("Hermes không trả lời sau 2 phút.");
+            throw new InvalidOperationException(Tr("Hermes không trả lời sau 2 phút.", "Hermes did not respond within 2 minutes."));
         }
         if (process.ExitCode == 0) return;
         var text = (output.Result + "\n" + errors.Result).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        throw new InvalidOperationException($"Hermes báo lỗi: {(text.Length > 0 ? string.Join(" ", text.TakeLast(3)) : $"mã {process.ExitCode}")}");
+        throw new InvalidOperationException(Tr($"Hermes báo lỗi: {(text.Length > 0 ? string.Join(" ", text.TakeLast(3)) : $"mã {process.ExitCode}")}", $"Hermes reported an error: {(text.Length > 0 ? string.Join(" ", text.TakeLast(3)) : $"code {process.ExitCode}")}"));
     }
 }

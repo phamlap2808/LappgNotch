@@ -25,9 +25,9 @@ internal sealed partial record Session
     };
     public string Status => State switch
     {
-        SessionState.Idle => "Sẵn sàng", SessionState.Waiting => "Chờ bạn", SessionState.Failed => "Lỗi",
-        SessionState.Done => BackgroundTasks > 0 ? $"Còn {BackgroundTasks} tác vụ nền" : "Đã xong",
-        _ => StartedAt is { } start ? $"Đang chạy {Format.Elapsed(DateTime.Now - start)}" : "Đang chạy",
+        SessionState.Idle => Tr("Sẵn sàng", "Ready"), SessionState.Waiting => Tr("Chờ bạn", "Waiting for you"), SessionState.Failed => Tr("Lỗi", "Error"),
+        SessionState.Done => BackgroundTasks > 0 ? Tr($"Còn {BackgroundTasks} tác vụ nền", $"{BackgroundTasks} in background") : Tr("Đã xong", "Done"),
+        _ => StartedAt is { } start ? Tr($"Đang chạy {Format.Elapsed(DateTime.Now - start)}", $"Running {Format.Elapsed(DateTime.Now - start)}") : Tr("Đang chạy", "Running"),
     };
     public bool HasTasks => TasksTotal > 0;
     public string Progress => HasTasks ? $"{TasksDone}/{TasksTotal} task" : "";
@@ -136,8 +136,8 @@ internal sealed class AppModel : INotifyPropertyChanged
     public bool CanConnectClaude => !IsClaudeConnected;
     public bool CanConnectHermes => HasHermes && !IsHermesConnected;
     public string EmptyText => ConnectionError ?? (CanConnectClaude || CanConnectHermes
-        ? "Kết nối để thấy phiên và thông báo của trợ lý ở đây."
-        : "Chưa có phiên nào. Phiên đang mở sẵn có thể cần khởi động lại.");
+        ? Tr("Kết nối để thấy phiên và thông báo của trợ lý ở đây.", "Connect to see assistant sessions and notifications here.")
+        : Tr("Chưa có phiên nào. Phiên đang mở sẵn có thể cần khởi động lại.", "No sessions yet. Sessions that were already open may need a restart."));
 
     public void SetConnections(bool claude, bool hermes, bool hasHermes, string? error)
     {
@@ -193,14 +193,14 @@ internal sealed class AppModel : INotifyPropertyChanged
 
     public string NetworkName => Network.Link?.Kind switch
     {
-        null => Network.Connectivity == Connectivity.Unknown ? "Đang đọc" : "Không có mạng",
+        null => Network.Connectivity == Connectivity.Unknown ? Tr("Đang đọc", "Reading") : Tr("Không có mạng", "No network"),
         var kind => KindName(kind.Value),
     };
     public string NetworkSummary => Network.Connectivity switch
     {
-        Connectivity.None => "Máy chưa nối vào mạng nào", Connectivity.Portal => "Mạng này đòi đăng nhập trên trang web",
-        Connectivity.Limited => "Đã nối nhưng không ra được Internet", Connectivity.Full => "Có Internet",
-        _ => Network.Link is null ? "" : "Đã kết nối",
+        Connectivity.None => Tr("Máy chưa nối vào mạng nào", "This PC is not connected to any network"), Connectivity.Portal => Tr("Mạng này đòi đăng nhập trên trang web", "This network needs you to sign in on a web page"),
+        Connectivity.Limited => Tr("Đã nối nhưng không ra được Internet", "Connected, but there is no Internet"), Connectivity.Full => Tr("Có Internet", "Internet is working"),
+        _ => Network.Link is null ? "" : Tr("Đã kết nối", "Connected"),
     };
     public string NetworkIcon => Network.Link is null && Network.HasProblem ? "\uF384" : Network.HasProblem ? "\uE7BA" : KindIcon(Network.Link?.Kind);
     public Brush NetworkBrush => Palette.ForText(Network.Connectivity switch
@@ -230,27 +230,27 @@ internal sealed class AppModel : INotifyPropertyChanged
         if (status.Link is not { } link) return [];
         (string Label, string? Value)[] rows =
         [
-            ("Địa chỉ IP", link.Address), ("Router", link.Router), ("DNS", link.Dns),
-            ("Tốc độ liên kết Wi-Fi", link.WifiRate is { } rate ? $"{rate:0} Mb/s" : null),
+            (Tr("Địa chỉ IP", "IP address"), link.Address), ("Router", link.Router), ("DNS", link.Dns),
+            (Tr("Tốc độ liên kết Wi-Fi", "Wi-Fi link speed"), link.WifiRate is { } rate ? $"{rate:0} Mb/s" : null),
         ];
         return [.. rows.Where(row => row.Value is not null).Select((row, i) => new NetworkDetail(row.Label, row.Value!, i > 0))];
     }
 
-    private static string KindName(LinkKind kind) => kind switch { LinkKind.Wifi => "Wi-Fi", LinkKind.Ethernet => "Mạng dây", _ => "Mạng khác" };
+    private static string KindName(LinkKind kind) => kind switch { LinkKind.Wifi => "Wi-Fi", LinkKind.Ethernet => Tr("Mạng dây", "Ethernet"), _ => Tr("Mạng khác", "Other network") };
     private static string KindIcon(LinkKind? kind) => kind switch { LinkKind.Wifi => "\uE701", LinkKind.Ethernet => "\uE839", _ => "\uE774" };
 
     /// <summary>Tin vừa xảy ra được ưu tiên; sau đó chỉ còn sự cố là ở lại.</summary>
     private (string Icon, string Text, Brush Brush)? StripNetwork => !reportsNetwork ? null : networkEvent switch
     {
-        { Change: NetworkChange.Connected } e => (KindIcon(e.Kind), $"Đã nối {KindName(e.Kind)}", Palette.Done),
-        { Change: NetworkChange.Online } => ("\uE73E", "Đã có Internet", Palette.Done),
-        { Change: NetworkChange.VpnUp } e => ("\uE72E", $"Đã bật {e.Vpn}", Palette.Cpu),
-        { Change: NetworkChange.VpnDown } e => ("\uE785", $"Đã tắt {e.Vpn}", Palette.Waiting),
+        { Change: NetworkChange.Connected } e => (KindIcon(e.Kind), Tr($"Đã nối {KindName(e.Kind)}", $"{KindName(e.Kind)} connected"), Palette.Done),
+        { Change: NetworkChange.Online } => ("\uE73E", Tr("Đã có Internet", "Internet is back"), Palette.Done),
+        { Change: NetworkChange.VpnUp } e => ("\uE72E", Tr($"Đã bật {e.Vpn}", $"{e.Vpn} on"), Palette.Cpu),
+        { Change: NetworkChange.VpnDown } e => ("\uE785", Tr($"Đã tắt {e.Vpn}", $"{e.Vpn} off"), Palette.Waiting),
         _ => Network.Connectivity switch
         {
-            Connectivity.None => (NetworkIcon, "Mất mạng", Palette.Failed),
-            Connectivity.Portal => (NetworkIcon, "Cần đăng nhập", Palette.Waiting),
-            Connectivity.Limited => (NetworkIcon, "Không có Internet", Palette.Waiting),
+            Connectivity.None => (NetworkIcon, Tr("Mất mạng", "Offline"), Palette.Failed),
+            Connectivity.Portal => (NetworkIcon, Tr("Cần đăng nhập", "Sign-in needed"), Palette.Waiting),
+            Connectivity.Limited => (NetworkIcon, Tr("Không có Internet", "No Internet"), Palette.Waiting),
             _ => null,
         },
     };
@@ -261,8 +261,8 @@ internal sealed class AppModel : INotifyPropertyChanged
     public Brush? StripNetworkBrush => StripNetwork is { } item ? Palette.ForText(item.Brush) : null;
 
     public string StripText => First is { } session
-        ? session.State switch { SessionState.Waiting => "Chờ bạn", SessionState.Failed => "Dừng vì lỗi", SessionState.Done => "Đã xong",
-            SessionState.Idle => "Sẵn sàng", _ => session.HasTasks ? session.Progress : "Đang chạy" }
+        ? session.State switch { SessionState.Waiting => Tr("Chờ bạn", "Waiting for you"), SessionState.Failed => Tr("Dừng vì lỗi", "Stopped"), SessionState.Done => Tr("Đã xong", "Done"),
+            SessionState.Idle => Tr("Sẵn sàng", "Ready"), _ => session.HasTasks ? session.Progress : Tr("Đang chạy", "Running") }
         : "";
     private static double Bar(double? value) => Math.Max(5, 20 * (value ?? 0));
 

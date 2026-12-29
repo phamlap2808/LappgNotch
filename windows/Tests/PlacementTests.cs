@@ -57,7 +57,7 @@ public class PlacementTests
         Assert.Equal("–", Format.Percent(null));
         Assert.Equal("42%", Format.Percent(0.42));
         Assert.Equal("420 KB/s", Format.Rate(420_000));
-        Assert.Equal("3,4 MB/s", Format.Rate(3_400_000));
+        Assert.Equal(Tr("3,4 MB/s", "3.4 MB/s"), Format.Rate(3_400_000));
         Assert.Equal("3:05", Format.Elapsed(TimeSpan.FromSeconds(185)));
         Assert.Equal("1:01:05", Format.Elapsed(TimeSpan.FromSeconds(3665)));
     }

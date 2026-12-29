@@ -69,9 +69,9 @@ internal sealed unsafe partial record VpnService(string Name, VpnState State, bo
         return code switch
         {
             0 => null,
-            null => $"{Name} chưa trả lời, có thể đang cần bạn đăng nhập",
-            691 or 703 => $"{Name} cần tài khoản: nối một lần trong Cài đặt của Windows để lưu lại",
-            _ => $"Không {(on ? "bật" : "tắt")} được {Name} (mã {code})",
+            null => Tr($"{Name} chưa trả lời, có thể đang cần bạn đăng nhập", $"{Name} did not respond. It may need you to sign in"),
+            691 or 703 => Tr($"{Name} cần tài khoản: nối một lần trong Cài đặt của Windows để lưu lại", $"{Name} needs an account: connect once in Windows Settings to save it"),
+            _ => Tr($"Không {(on ? "bật" : "tắt")} được {Name} (mã {code})", $"Could not turn {(on ? "on" : "off")} {Name} (code {code})"),
         };
     }
 }

@@ -1,6 +1,6 @@
 name: lappgnotch
 version: "1.1.0"
-description: "Báo trạng thái phiên Hermes lên thanh tác vụ, qua named pipe nội bộ của app LappgNotch."
+description: "Shows Hermes session status on the taskbar, over the local named pipe of the LappgNotch app."
 author: "LappgNotch contributors (GPL-3.0-or-later)"
 provides_hooks:
   - pre_llm_call

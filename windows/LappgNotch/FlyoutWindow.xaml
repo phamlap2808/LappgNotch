@@ -39,25 +39,25 @@
       <Grid Margin="15">
         <StackPanel x:Name="Dashboard">
           <DockPanel Margin="3,-4,0,12" LastChildFill="False">
-            <RadioButton x:Name="OverviewTab" Style="{StaticResource Tab}"><TextBlock Style="{StaticResource Title}" Text="Tổng quan" /></RadioButton>
+            <RadioButton x:Name="OverviewTab" Style="{StaticResource Tab}"><TextBlock Style="{StaticResource Title}" Text="{app:Tr 'Tổng quan', 'Overview'}" /></RadioButton>
             <RadioButton x:Name="HistoryTab" Style="{StaticResource Tab}" Margin="22,0,0,0">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Title}" Text="Thông báo" />
+                <TextBlock Style="{StaticResource Title}" Text="{app:Tr 'Thông báo', 'Notifications'}" />
                 <Border Margin="7,1,0,0" MinWidth="18" Height="18" CornerRadius="9" Background="{DynamicResource Text}" Padding="5,0"
                         Visibility="{Binding HasUnread, Mode=OneWay, Converter={StaticResource Shown}}">
                   <TextBlock Text="{Binding UnreadText, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Panel}" HorizontalAlignment="Center" /></Border>
               </StackPanel></RadioButton>
-            <RadioButton x:Name="NetworkTab" Style="{StaticResource Tab}" Margin="22,0,0,0"><TextBlock Style="{StaticResource Title}" Text="Mạng" /></RadioButton>
+            <RadioButton x:Name="NetworkTab" Style="{StaticResource Tab}" Margin="22,0,0,0"><TextBlock Style="{StaticResource Title}" Text="{app:Tr 'Mạng', 'Network'}" /></RadioButton>
             <Button x:Name="ClearHistory" DockPanel.Dock="Right" Style="{StaticResource Flat}" Height="28" Padding="10,0" Visibility="Collapsed">
-              <TextBlock Style="{StaticResource Subtle}" Text="Xoá hết" /></Button>
+              <TextBlock Style="{StaticResource Subtle}" Text="{app:Tr 'Xoá hết', 'Clear all'}" /></Button>
           </DockPanel>
 
           <Grid x:Name="HistoryPage" Visibility="Collapsed" Height="340">
             <StackPanel VerticalAlignment="Center" Visibility="{Binding IsHistoryEmpty, Mode=OneWay, Converter={StaticResource Shown}}">
               <TextBlock Style="{StaticResource Icon}" FontSize="30" Text="&#xEA8F;" />
-              <TextBlock Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,12,0,4" Text="Chưa có thông báo" />
+              <TextBlock Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,12,0,4" Text="{app:Tr 'Chưa có thông báo', 'No notifications yet'}" />
               <TextBlock Style="{StaticResource Subtle}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="290" LineHeight="18"
-                         Text="Muốn thấy cả thông báo của app khác, bật “Thay thông báo của Windows” ở biểu tượng LappgNotch trong khay hệ thống." />
+                         Text="{app:Tr 'Muốn thấy cả thông báo của app khác, bật “Thay thông báo của Windows” ở biểu tượng LappgNotch trong khay hệ thống.', 'To see other apps here too, right-click the LappgNotch icon in the system tray and turn on “Replace Windows notifications”.'}" />
             </StackPanel>
               <ItemsControl x:Name="HistoryList" ItemsSource="{Binding HistoryItems, Mode=OneWay}" Focusable="False">
                 <ItemsControl.Template>
@@ -81,7 +81,7 @@
                               <Grid DockPanel.Dock="Right" Margin="8,0,0,0">
                                 <TextBlock x:Name="When" Style="{StaticResource Subtle}" FontSize="11" HorizontalAlignment="Right" Text="{Binding When, Mode=OneWay}" />
                                 <Button x:Name="Remove" Tag="remove" Style="{StaticResource Flat}" Width="22" Height="20" Margin="0,-2,-5,-2" HorizontalAlignment="Right" Visibility="Hidden"
-                                        AutomationProperties.Name="Xoá khỏi lịch sử"><TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" /></Button>
+                                        AutomationProperties.Name="{app:Tr 'Xoá khỏi lịch sử', 'Remove from history'}"><TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" /></Button>
                               </Grid>
                               <TextBlock Style="{StaticResource Subtle}" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding App, Mode=OneWay}" />
                             </DockPanel>
@@ -111,7 +111,7 @@
                 <TextBlock Style="{StaticResource Icon}" FontSize="24" Width="28" TextAlignment="Center" Margin="0,0,14,0" Text="{Binding NetworkIcon, Mode=OneWay}" Foreground="{Binding NetworkBrush, Mode=OneWay}" />
                 <Button x:Name="LogIn" DockPanel.Dock="Right" Style="{StaticResource Command}" Margin="10,0,0,0" Background="{Binding NetworkBrush, Mode=OneWay}"
                         Visibility="{Binding NeedsLogin, Mode=OneWay, Converter={StaticResource Shown}}">
-                  <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource OnAccent}" Text="Đăng nhập" /></Button>
+                  <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource OnAccent}" Text="{app:Tr 'Đăng nhập', 'Sign in'}" /></Button>
                 <StackPanel>
                   <DockPanel LastChildFill="False">
                     <TextBlock Style="{StaticResource Title}" FontSize="15" Text="{Binding NetworkName, Mode=OneWay}" />
@@ -129,14 +129,14 @@
             <UniformGrid Rows="1" Margin="0,8,-8,0">
               <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Subtle}" Text="Tải xuống" />
+                  <TextBlock Style="{StaticResource Subtle}" Text="{app:Tr 'Tải xuống', 'Download'}" />
                   <TextBlock Style="{StaticResource Metric}" FontSize="20" Text="{Binding DownText, Mode=OneWay}" />
                   <app:Sparkline Height="30" Brush="{Binding CpuBrush, Mode=OneWay}" Values="{Binding DownHistory, Mode=OneWay}" />
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Subtle}" Text="Tải lên" />
+                  <TextBlock Style="{StaticResource Subtle}" Text="{app:Tr 'Tải lên', 'Upload'}" />
                   <TextBlock Style="{StaticResource Metric}" FontSize="20" Text="{Binding UpText, Mode=OneWay}" />
                   <app:Sparkline Height="30" Brush="{Binding UpBrush, Mode=OneWay}" Values="{Binding UpHistory, Mode=OneWay}" />
                 </StackPanel>
@@ -165,7 +165,7 @@
                 </ItemsControl>
                 <DockPanel MinHeight="36" Visibility="{Binding HasProfiles, Mode=OneWay, Converter={StaticResource Shown}}">
                   <TextBlock Style="{StaticResource Icon}" FontSize="14" Width="20" Margin="0,0,10,0" Text="&#xE9E9;" />
-                  <TextBlock FontWeight="SemiBold" Margin="0,0,12,0" Text="Hồ sơ" />
+                  <TextBlock FontWeight="SemiBold" Margin="0,0,12,0" Text="{app:Tr 'Hồ sơ', 'Profile'}" />
                   <ItemsControl x:Name="ProfileList" Focusable="False" HorizontalAlignment="Right" ItemsSource="{Binding ProfileRows, Mode=OneWay}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
@@ -185,8 +185,8 @@
                 </DockPanel>
                 <TextBlock Margin="0,4,0,8" TextWrapping="Wrap" LineHeight="17" Text="{Binding Message, Mode=OneWay}" Visibility="{Binding HasMessage, Mode=OneWay, Converter={StaticResource Shown}}" />
                 <DockPanel Margin="0,4,0,8" Visibility="{Binding NeedsRestore, Mode=OneWay, Converter={StaticResource Shown}}">
-                  <Button x:Name="RestoreNetwork" DockPanel.Dock="Right" Style="{StaticResource Command}" Height="26" Padding="11,0" Margin="10,0,0,0"><TextBlock Text="Trả lại" /></Button>
-                  <TextBlock TextWrapping="Wrap" Text="Lần đổi hồ sơ trước chưa xong, cấu hình cũ vẫn còn giữ" />
+                  <Button x:Name="RestoreNetwork" DockPanel.Dock="Right" Style="{StaticResource Command}" Height="26" Padding="11,0" Margin="10,0,0,0"><TextBlock Text="{app:Tr 'Trả lại', 'Restore'}" /></Button>
+                  <TextBlock TextWrapping="Wrap" Text="{app:Tr 'Lần đổi hồ sơ trước chưa xong, cấu hình cũ vẫn còn giữ', 'The last profile change did not finish. The old settings are still saved'}" />
                 </DockPanel>
               </StackPanel>
             </Border>
@@ -195,7 +195,7 @@
                 <StackPanel VerticalAlignment="Center" Margin="20,0" Visibility="{Binding HasWifiHint, Mode=OneWay, Converter={StaticResource Shown}}">
                   <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding WifiHint, Mode=OneWay}" />
                   <Button x:Name="OpenLocation" Style="{StaticResource Command}" Height="28" Margin="0,10,0,0" HorizontalAlignment="Center" Visibility="{Binding NeedsLocation, Mode=OneWay, Converter={StaticResource Shown}}">
-                    <TextBlock Text="Mở Cài đặt" /></Button>
+                    <TextBlock Text="{app:Tr 'Mở Cài đặt', 'Open Settings'}" /></Button>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                   <ItemsControl x:Name="WifiList" Focusable="False" ItemsSource="{Binding WifiRows, Mode=OneWay}">
@@ -241,13 +241,13 @@
                   <Border Width="40" Height="40" CornerRadius="11" Margin="10,0,0,0" Background="{Binding HermesTint, Mode=OneWay}">
                     <app:AgentMark Width="21" Height="21" Agent="Hermes" Brush="{Binding HermesBrush, Mode=OneWay}" /></Border>
                 </StackPanel>
-                <TextBlock Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,14,0,4" Text="Chưa có phiên nào" />
+                <TextBlock Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,14,0,4" Text="{app:Tr 'Chưa có phiên nào', 'No sessions yet'}" />
                 <TextBlock Style="{StaticResource Subtle}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="18" Text="{Binding EmptyText, Mode=OneWay}" />
                 <WrapPanel HorizontalAlignment="Center">
                   <Button x:Name="ConnectClaude" Style="{StaticResource Command}" Margin="4,14,4,0"
-                          Visibility="{Binding CanConnectClaude, Mode=OneWay, Converter={StaticResource Shown}}"><TextBlock FontWeight="SemiBold" Text="Kết nối Claude Code" /></Button>
+                          Visibility="{Binding CanConnectClaude, Mode=OneWay, Converter={StaticResource Shown}}"><TextBlock FontWeight="SemiBold" Text="{app:Tr 'Kết nối Claude Code', 'Connect Claude Code'}" /></Button>
                   <Button x:Name="ConnectHermes" Style="{StaticResource Command}" Margin="4,14,4,0"
-                          Visibility="{Binding CanConnectHermes, Mode=OneWay, Converter={StaticResource Shown}}"><TextBlock FontWeight="SemiBold" Text="Kết nối Hermes" /></Button>
+                          Visibility="{Binding CanConnectHermes, Mode=OneWay, Converter={StaticResource Shown}}"><TextBlock FontWeight="SemiBold" Text="{app:Tr 'Kết nối Hermes', 'Connect Hermes'}" /></Button>
                 </WrapPanel>
               </StackPanel>
             </Border>
@@ -328,7 +328,7 @@
             <TextBlock Style="{StaticResource Icon}" FontSize="22" Text="&#xEA8F;" Visibility="{Binding HasNoToastIcon, Mode=OneWay, Converter={StaticResource Shown}}" />
           </Grid>
           <Button x:Name="CloseMessage" DockPanel.Dock="Right" Style="{StaticResource Flat}" Width="28" Height="28" VerticalAlignment="Top" Margin="8,-3,-3,0"
-                  AutomationProperties.Name="Đóng thông báo"><TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="11" /></Button>
+                  AutomationProperties.Name="{app:Tr 'Đóng thông báo', 'Dismiss'}"><TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="11" /></Button>
           <StackPanel>
             <TextBlock Style="{StaticResource Subtle}" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding Toast.App, Mode=OneWay}" />
             <TextBlock Style="{StaticResource Title}" Text="{Binding Toast.Title, Mode=OneWay}" />
@@ -348,10 +348,10 @@
             </StackPanel>
           </DockPanel>
           <DockPanel>
-            <Button x:Name="Dismiss" DockPanel.Dock="Right" Style="{StaticResource Command}" MinWidth="96"><TextBlock Text="Đóng" /></Button>
+            <Button x:Name="Dismiss" DockPanel.Dock="Right" Style="{StaticResource Command}" MinWidth="96"><TextBlock Text="{app:Tr 'Đóng', 'Close'}" /></Button>
             <Button x:Name="OpenSession" Style="{StaticResource Command}" Margin="0,0,8,0" Background="{Binding Alert.Brush, Mode=OneWay}"
                     Visibility="{Binding Alert.CanOpen, Mode=OneWay, Converter={StaticResource Shown}}">
-              <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource OnAccent}" Text="Mở cuộc trò chuyện" /></Button>
+              <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource OnAccent}" Text="{app:Tr 'Mở cuộc trò chuyện', 'Open conversation'}" /></Button>
           </DockPanel>
         </StackPanel>
       </Grid>

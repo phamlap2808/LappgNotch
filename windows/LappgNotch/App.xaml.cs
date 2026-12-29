@@ -62,6 +62,26 @@ public partial class App : Application
         }
     }
 
+    /// <summary>"vi", "en", hoặc null là theo Windows. LAPPG_LANG dùng khi kiểm tra được ưu tiên hơn.</summary>
+    internal static string? Language =>
+        Environment.GetEnvironmentVariable("LAPPG_LANG") ?? (Registry.GetValue(SettingsKey, "Language", "") is string { Length: > 0 } saved ? saved : null);
+
+    /// <summary>Tên menu và tên ngôn ngữ không dịch, để ai lỡ chọn nhầm vẫn tìm lại được.</summary>
+    private Forms.ToolStripMenuItem LanguageMenu()
+    {
+        var menu = new Forms.ToolStripMenuItem("Ngôn ngữ / Language");
+        foreach (var (title, value) in new[] { (Tr("Theo Windows", "Same as Windows"), ""), ("Tiếng Việt", "vi"), ("English", "en") })
+        {
+            menu.DropDownItems.Add(new Forms.ToolStripMenuItem(title, null, (sender, _) =>
+            {
+                Registry.SetValue(SettingsKey, "Language", value);
+                foreach (Forms.ToolStripMenuItem item in menu.DropDownItems) item.Checked = item == sender;
+                tray?.ShowBalloonTip(4000, "LappgNotch", Tr("Mở lại app để đổi ngôn ngữ.", "Reopen the app to change the language."), Forms.ToolTipIcon.Info);
+            }) { Checked = (Language ?? "") == value });
+        }
+        return menu;
+    }
+
     internal const string SettingsKey = @"HKEY_CURRENT_USER\Software\LappgNotch";
 
     protected override void OnStartup(StartupEventArgs e)
@@ -118,11 +138,11 @@ public partial class App : Application
     private void AddTrayIcon()
     {
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Mở bảng theo dõi", null, (_, _) => TogglePanel());
-        menu.Items.Add("Thử thông báo", null, (_, _) => Enqueue(new(AlertKind.Info, Agent.Claude, "", "LappgNotch", "Thông báo thử", "Thông báo của trợ lý sẽ hiện ở đây")));
+        menu.Items.Add(Tr("Mở bảng theo dõi", "Open panel"), null, (_, _) => TogglePanel());
+        menu.Items.Add(Tr("Thử thông báo", "Test notification"), null, (_, _) => Enqueue(new(AlertKind.Info, Agent.Claude, "", "LappgNotch", Tr("Thông báo thử", "Test notification"), Tr("Thông báo của trợ lý sẽ hiện ở đây", "Assistant notifications will appear here"))));
         menu.Items.Add(new Forms.ToolStripSeparator());
-        var toClaude = new Forms.ToolStripMenuItem("Kết nối Claude Code", null, (_, _) => Connect(Agent.Claude, !model.IsClaudeConnected));
-        var toHermes = new Forms.ToolStripMenuItem("Kết nối Hermes", null, (_, _) => Connect(Agent.Hermes, !model.IsHermesConnected));
+        var toClaude = new Forms.ToolStripMenuItem(Tr("Kết nối Claude Code", "Connect Claude Code"), null, (_, _) => Connect(Agent.Claude, !model.IsClaudeConnected));
+        var toHermes = new Forms.ToolStripMenuItem(Tr("Kết nối Hermes", "Connect Hermes"), null, (_, _) => Connect(Agent.Hermes, !model.IsHermesConnected));
         menu.Items.Add(toClaude);
         menu.Items.Add(toHermes);
         menu.Opening += (_, _) =>
@@ -132,26 +152,27 @@ public partial class App : Application
             toHermes.Visible = model.HasHermes || model.IsHermesConnected;
             toHermes.Enabled = !isChangingHermes;
         };
-        var replaces = new Forms.ToolStripMenuItem("Thay thông báo của Windows") { Checked = ReplacesToasts, CheckOnClick = true };
+        var replaces = new Forms.ToolStripMenuItem(Tr("Thay thông báo của Windows", "Replace Windows notifications")) { Checked = ReplacesToasts, CheckOnClick = true };
         replaces.CheckedChanged += (_, _) => ReplacesToasts = replaces.Checked;
         menu.Items.Add(replaces);
         menu.Items.Add(new Forms.ToolStripSeparator());
-        var reports = new Forms.ToolStripMenuItem("Báo khi mạng đổi") { Checked = ReportsNetwork, CheckOnClick = true };
+        var reports = new Forms.ToolStripMenuItem(Tr("Báo khi mạng đổi", "Notify when the network changes")) { Checked = ReportsNetwork, CheckOnClick = true };
         reports.CheckedChanged += (_, _) => ReportsNetwork = reports.Checked;
         menu.Items.Add(reports);
-        var checks = new Forms.ToolStripMenuItem("Kiểm tra có Internet thật")
+        var checks = new Forms.ToolStripMenuItem(Tr("Kiểm tra có Internet thật", "Check for a working Internet connection"))
         {
-            Checked = ChecksInternet, CheckOnClick = true, ToolTipText = "Tải một trang nhỏ của Microsoft mỗi 5 phút và mỗi lần đổi mạng",
+            Checked = ChecksInternet, CheckOnClick = true, ToolTipText = Tr("Tải một trang nhỏ của Microsoft mỗi 5 phút và mỗi lần đổi mạng", "Loads a small Microsoft page every 5 minutes and after each network change"),
         };
         checks.CheckedChanged += (_, _) => ChecksInternet = checks.Checked;
         menu.Items.Add(checks);
-        menu.Items.Add("Hồ sơ mạng…", null, (_, _) => OpenProfiles());
-        var scripts = new Forms.ToolStripMenuItem("Chạy lệnh khi mạng đổi") { Checked = model.Tools.RunsScripts, CheckOnClick = true, ToolTipText = "Chạy các tệp .cmd, .bat, .ps1, .exe trong thư mục network.d" };
+        menu.Items.Add(Tr("Hồ sơ mạng…", "Network profiles…"), null, (_, _) => OpenProfiles());
+        var scripts = new Forms.ToolStripMenuItem(Tr("Chạy lệnh khi mạng đổi", "Run scripts when the network changes")) { Checked = model.Tools.RunsScripts, CheckOnClick = true, ToolTipText = Tr("Chạy các tệp .cmd, .bat, .ps1, .exe trong thư mục network.d", "Runs the .cmd, .bat, .ps1 and .exe files in the network.d folder") };
         scripts.CheckedChanged += (_, _) => model.Tools.RunsScripts = scripts.Checked;
         menu.Items.Add(scripts);
-        menu.Items.Add("Mở thư mục network.d", null, (_, _) => model.Tools.OpenScriptFolder());
+        menu.Items.Add(Tr("Mở thư mục network.d", "Open the network.d folder"), null, (_, _) => model.Tools.OpenScriptFolder());
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Thoát LappgNotch", null, (_, _) => Shutdown());
+        menu.Items.Add(LanguageMenu());
+        menu.Items.Add(Tr("Thoát LappgNotch", "Quit LappgNotch"), null, (_, _) => Shutdown());
         using var icon = typeof(App).Assembly.GetManifestResourceStream("app.ico")!;
         tray = new() { Icon = new System.Drawing.Icon(icon, Forms.SystemInformation.SmallIconSize), Text = "LappgNotch", ContextMenuStrip = menu, Visible = true };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) TogglePanel(); };
@@ -256,7 +277,7 @@ public partial class App : Application
     {
         model.Show(change);
         model.Tools.Refresh();
-        model.Tools.RunScripts(change, model.Network, message => tray?.ShowBalloonTip(5000, "Lệnh khi mạng đổi bị lỗi", message, Forms.ToolTipIcon.Warning));
+        model.Tools.RunScripts(change, model.Network, message => tray?.ShowBalloonTip(5000, Tr("Lệnh khi mạng đổi bị lỗi", "A network change script failed"), message, Forms.ToolTipIcon.Warning));
         networkTimer?.Stop();
         networkTimer = new(TimeSpan.FromSeconds(4), DispatcherPriority.Background, (_, _) => { networkTimer?.Stop(); model.Show((NetworkEvent?)null); }, Dispatcher);
     }
@@ -369,7 +390,7 @@ public partial class App : Application
         }
         catch (Exception error) when (IsExpected(error)) { message = error.Message; }
         ReadConnections(message);
-        if (message is not null) tray?.ShowBalloonTip(5000, $"Không đổi được kết nối {agent}", message, Forms.ToolTipIcon.Warning);
+        if (message is not null) tray?.ShowBalloonTip(5000, Tr($"Không đổi được kết nối {agent}", $"The {agent} connection could not be changed"), message, Forms.ToolTipIcon.Warning);
     }
 
     private void ReadConnections(string? error = null) =>

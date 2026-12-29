@@ -52,8 +52,8 @@ public sealed class NetworkScripts(string folder, int seconds = 30)
             try
             {
                 using var process = Process.Start(start)!;
-                if (!process.WaitForExit(seconds * 1000)) { process.Kill(true); failures.Add($"{Path.GetFileName(file)}: quá {seconds} giây"); }
-                else if (process.ExitCode != 0) failures.Add($"{Path.GetFileName(file)}: mã {process.ExitCode}");
+                if (!process.WaitForExit(seconds * 1000)) { process.Kill(true); failures.Add(Tr($"{Path.GetFileName(file)}: quá {seconds} giây", $"{Path.GetFileName(file)}: over {seconds}s")); }
+                else if (process.ExitCode != 0) failures.Add(Tr($"{Path.GetFileName(file)}: mã {process.ExitCode}", $"{Path.GetFileName(file)}: code {process.ExitCode}"));
             }
             catch (System.ComponentModel.Win32Exception error) { failures.Add($"{Path.GetFileName(file)}: {error.Message}"); }
         }

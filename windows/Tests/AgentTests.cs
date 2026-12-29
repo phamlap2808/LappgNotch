@@ -34,14 +34,14 @@ public sealed class AgentTests : IDisposable
     {
         Assert.Null(Send("""{"hook_event_name":"UserPromptSubmit","session_id":"a","cwd":"C:\\\\w\\\\shop-web\\\\","prompt":"# **Thêm** trang"}""".Replace("\\\\", "\\")));
         Assert.Equal(("shop-web", "Thêm trang", SessionState.Working), (store.Sessions[0].Project, store.Sessions[0].Detail, store.Sessions[0].State));
-        Assert.Equal("Claude cần cấp quyền", Send("""{"hook_event_name":"PermissionRequest","session_id":"a","tool_name":"Bash"}""")!.Title);
+        Assert.Equal(Tr("Claude cần cấp quyền", "Claude needs permission"), Send("""{"hook_event_name":"PermissionRequest","session_id":"a","tool_name":"Bash"}""")!.Title);
         Assert.Null(Send("""{"hook_event_name":"Notification","session_id":"a","notification_type":"permission_prompt","message":"x"}"""));
         Send("""{"hook_event_name":"PostToolUse","session_id":"a","tool_name":"Read"}""");
         Assert.True(store.IsWaiting("a"));
         Send("""{"hook_event_name":"PostToolUse","session_id":"a","tool_name":"Bash"}""");
         Assert.False(store.IsWaiting("a"));
         var done = Send("""{"hook_event_name":"Stop","session_id":"a","last_assistant_message":"Xong"}""", 192)!;
-        Assert.Equal((AlertKind.Done, "Claude đã xong sau 3 phút 12 giây", "Xong"), (done.Kind, done.Title, done.Message));
+        Assert.Equal((AlertKind.Done, Tr("Claude đã xong sau 3 phút 12 giây", "Claude finished · 3m 12s"), "Xong"), (done.Kind, done.Title, done.Message));
         Send("""{"hook_event_name":"PostToolUse","session_id":"a","agent_id":"sub","tool_name":"Read"}""");
         Assert.Equal(SessionState.Done, store.Sessions[0].State);
         Send("""{"hook_event_name":"SessionEnd","session_id":"a"}""");
@@ -53,12 +53,12 @@ public sealed class AgentTests : IDisposable
     {
         foreach (var id in new[] { 1, 2 }) Send($$"""{"hook_event_name":"TaskCreated","session_id":"a","task_id":"{{id}}","task_subject":"Việc {{id}}"}""");
         var alert = Send("""{"hook_event_name":"TaskCompleted","session_id":"a","task_id":"1"}""")!;
-        Assert.Equal(("Xong task 1/2", "Việc 1"), (alert.Title, alert.Message));
+        Assert.Equal((Tr("Xong task 1/2", "Task 1/2 done"), "Việc 1"), (alert.Title, alert.Message));
         Assert.Null(Send("""{"hook_event_name":"TaskCompleted","session_id":"a","task_id":"1"}"""));
 
         const string list = """{"hook_event_name":"TaskList","session_id":"hermes:b","agent":"hermes","tasks":[{"id":"1","subject":"Đọc","done":DONE},{"id":"2","subject":"Viết","done":false}]}""";
         Assert.Null(Send(list.Replace("DONE", "false")));
-        Assert.Equal((Agent.Hermes, "Xong task 1/2", "Đọc"), Send(list.Replace("DONE", "true")) is { } a ? (a.Agent, a.Title, a.Message) : default);
+        Assert.Equal((Agent.Hermes, Tr("Xong task 1/2", "Task 1/2 done"), "Đọc"), Send(list.Replace("DONE", "true")) is { } a ? (a.Agent, a.Title, a.Message) : default);
     }
 
     [Fact]

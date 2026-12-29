@@ -11,6 +11,6 @@
   </ItemGroup>
   <!-- Chỉ phần không gọi Win32, nên chạy được trên macOS. -->
   <ItemGroup>
-    <Compile Include="../LappgNotch/Placement.cs;../LappgNotch/NetworkStatus.cs;../LappgNotch/NetworkProfile.cs;../LappgNotch/NetworkScripts.cs;../LappgNotch/WifiNetwork.cs;../LappgNotch/Format.cs;../LappgNotch/Toast.cs;../LappgNotch/History.cs;../LappgNotch/AgentEvent.cs;../LappgNotch/SessionStore.cs;../LappgNotch/HookInstaller.cs;../LappgNotch/HermesInstaller.cs" />
+    <Compile Include="../LappgNotch/Lang.cs;../LappgNotch/Placement.cs;../LappgNotch/NetworkStatus.cs;../LappgNotch/NetworkProfile.cs;../LappgNotch/NetworkScripts.cs;../LappgNotch/WifiNetwork.cs;../LappgNotch/Format.cs;../LappgNotch/Toast.cs;../LappgNotch/History.cs;../LappgNotch/AgentEvent.cs;../LappgNotch/SessionStore.cs;../LappgNotch/HookInstaller.cs;../LappgNotch/HermesInstaller.cs" />
   </ItemGroup>
 </Project>

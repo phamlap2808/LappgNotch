@@ -80,7 +80,7 @@ internal partial class ProfilesWindow : Window
     private void Validate()
     {
         ManualRows.Visibility = Manual.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        var problem = Result.Name.Length == 0 ? "Đặt tên cho hồ sơ" : Result.Settings.Problem;
+        var problem = Result.Name.Length == 0 ? Tr("Đặt tên cho hồ sơ", "Name this profile") : Result.Settings.Problem;
         Problem.Text = problem ?? "";
         Save.IsEnabled = problem is null;
     }
@@ -89,17 +89,17 @@ internal partial class ProfilesWindow : Window
     public static string? AskPassword(string network)
     {
         var box = new PasswordBox { Margin = new(0, 12, 0, 16) };
-        var join = new Button { Content = "Nối", IsDefault = true, Margin = new(8, 0, 0, 0) };
+        var join = new Button { Content = Tr("Nối", "Join"), IsDefault = true, Margin = new(8, 0, 0, 0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        buttons.Children.Add(new Button { Content = "Huỷ", IsCancel = true });
+        buttons.Children.Add(new Button { Content = Tr("Huỷ", "Cancel"), IsCancel = true });
         buttons.Children.Add(join);
         var content = new StackPanel { Margin = new(20, 16, 20, 20) };
-        content.Children.Add(new TextBlock { Text = $"Nhập mật khẩu của “{network}”. LappgNotch đưa thẳng cho Windows và không lưu lại.", TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(new TextBlock { Text = Tr($"Nhập mật khẩu của “{network}”. LappgNotch đưa thẳng cho Windows và không lưu lại.", $"Enter the password for “{network}”. LappgNotch passes it to Windows and does not store it."), TextWrapping = TextWrapping.Wrap });
         content.Children.Add(box);
         content.Children.Add(buttons);
         var window = new Window
         {
-            Title = "Mật khẩu Wi-Fi", Content = content, Width = 360, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+            Title = Tr("Mật khẩu Wi-Fi", "Wi-Fi password"), Content = content, Width = 360, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
             WindowStartupLocation = WindowStartupLocation.CenterScreen, Topmost = true,
         };
         UseTheme(window);

@@ -111,7 +111,7 @@ internal sealed class HookInstaller(string path, string executable)
                 || settings["hooks"] is JsonObject hooks && hooks.All(entry => entry.Value is JsonArray))) return settings;
         }
         catch (Exception error) when (error is JsonException or ArgumentException) { } // ArgumentException: khoá bị lặp
-        throw new InvalidDataException("settings.json không phải JSON hợp lệ nên app không sửa. Hãy kiểm tra lại tệp rồi thử lại.");
+        throw new InvalidDataException(Tr("settings.json không phải JSON hợp lệ nên app không sửa. Hãy kiểm tra lại tệp rồi thử lại.", "settings.json is not valid JSON, so the app left it alone. Check the file and try again."));
     }
 
     private void Save(JsonObject settings)

@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 LappgNotch contributors
 
-using System.Globalization;
-
 namespace LappgNotch;
 
 public static class Format
 {
-    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("vi-VN");
-
     public static string Percent(double? value) => value is { } v ? $"{Math.Round(v * 100):0}%" : "–";
 
     public static string Rate(double? bytesPerSecond) => bytesPerSecond switch
@@ -21,9 +17,9 @@ public static class Format
 
     public static string Duration(TimeSpan time) => time.TotalSeconds switch
     {
-        < 60 => $"{Math.Max(1, (int)time.TotalSeconds)} giây",
-        < 3600 => time.Seconds == 0 ? $"{time.Minutes} phút" : $"{time.Minutes} phút {time.Seconds} giây",
-        _ => time.Minutes == 0 ? $"{(int)time.TotalHours} giờ" : $"{(int)time.TotalHours} giờ {time.Minutes} phút",
+        < 60 => Tr($"{Math.Max(1, (int)time.TotalSeconds)} giây", $"{Math.Max(1, (int)time.TotalSeconds)}s"),
+        < 3600 => time.Seconds == 0 ? Tr($"{time.Minutes} phút", $"{time.Minutes}m") : Tr($"{time.Minutes} phút {time.Seconds} giây", $"{time.Minutes}m {time.Seconds}s"),
+        _ => time.Minutes == 0 ? Tr($"{(int)time.TotalHours} giờ", $"{(int)time.TotalHours}h") : Tr($"{(int)time.TotalHours} giờ {time.Minutes} phút", $"{(int)time.TotalHours}h {time.Minutes}m"),
     };
 
     public static string Elapsed(TimeSpan time) => time.TotalHours >= 1

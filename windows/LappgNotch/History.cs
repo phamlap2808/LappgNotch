@@ -9,7 +9,7 @@ internal sealed partial record HistoryItem(Toast? Toast, SessionAlert? Alert, Da
     public string App => Toast?.App ?? $"{Alert!.Agent} · {Alert.Project}";
     public string Title => Toast?.Title ?? Alert!.Title;
     public string Body => Toast?.Body ?? Alert!.Message;
-    public string When => Time.Date == DateTime.Today ? $"{Time:HH:mm}" : $"{Time:d/M HH:mm}";
+    public string When => Time.Date == DateTime.Today ? $"{Time:HH:mm}" : Tr($"{Time:d/M HH:mm}", Time.ToString("MMM d, HH:mm", Culture));
 }
 
 /// <summary>Các thông báo đã hiện, mới nhất trước. Chỉ nằm trong bộ nhớ, không ghi ra đĩa.</summary>
