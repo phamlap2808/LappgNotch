@@ -30,11 +30,22 @@ Tab **Thông báo** giữ 100 mục gần nhất trong bộ nhớ, thoát app l�
 
 ## Mạng
 
-Tab **Mạng** hiện cổng đang dùng, VPN, tốc độ, IP, router và DNS. App chỉ đọc trạng thái, không đổi cấu hình mạng. Hai lựa chọn ở khay hệ thống:
+Tab **Mạng** hiện cổng đang dùng, VPN, tốc độ, IP, router và DNS. Khi bạn bấm, tab này còn:
+
+- **Bật, tắt VPN** đã cài trong Cài đặt của Windows, và Tailscale. VPN của app khác thì chưa điều khiển được.
+- **Bật, tắt Wi-Fi và chọn mạng.** Windows chỉ cho xem tên mạng khi bật quyền Vị trí. App không lưu mật khẩu.
+- **Đổi hồ sơ mạng** (IP và DNS, IPv4). Windows hỏi quyền quản trị mỗi lần đổi. Mất mạng thì app tự trả lại cấu hình cũ.
+
+Lựa chọn ở khay hệ thống:
 
 - **Báo khi mạng đổi** (mặc định bật): thanh nhỏ báo khi mất mạng, đổi giữa Wi-Fi và mạng dây, bật hoặc tắt VPN.
 - **Kiểm tra có Internet thật** (mặc định tắt): biết khi Wi-Fi đòi đăng nhập hoặc không ra được Internet. Khi bật, app tải một trang nhỏ
   từ `www.msftconnecttest.com` mỗi 5 phút và mỗi lần đổi mạng, khoảng 20 giây một lần khi mạng có vấn đề.
+
+- **Hồ sơ mạng…**: tạo, sửa, xoá hồ sơ.
+- **Chạy lệnh khi mạng đổi** (mặc định tắt): chạy lần lượt các tệp `.cmd`, `.bat`, `.ps1`, `.exe` trong `%APPDATA%\LappgNotch\network.d`, mỗi tệp tối đa 30 giây.
+  Tham số 1 là số của card mạng, tham số 2 là `up`, `down`, `vpn-up`, `vpn-down` hoặc `connectivity-change`.
+  Biến môi trường: `CONNECTIVITY_STATE`, `IP4_ADDRESS`, `IP4_GATEWAY`, `CONNECTION_ID` (tên VPN).
 
 Ý tưởng lấy từ [NetworkManager](https://github.com/NetworkManager/NetworkManager), mã viết riêng.
 

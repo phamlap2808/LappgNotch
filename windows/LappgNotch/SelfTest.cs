@@ -38,6 +38,7 @@ internal sealed class SelfTest(App app, string folder)
 
             await CheckToasts();
             await CheckNetwork();
+            await CheckNetworkTools();
             await CheckHook();
             await CheckOrder();
             await CheckConsoleWindow();
@@ -74,6 +75,8 @@ internal sealed class SelfTest(App app, string folder)
                     Capture($"{name}-network-{state}");
                 }
                 await MeasureCost($"mạng {name}");
+                app.Network!.Fake = NetworkSamples()[0].Item2;
+                await CaptureTools(name);
                 app.Network!.Fake = null;
                 app.TogglePanel();
                 await Task.Delay(500);
@@ -98,6 +101,7 @@ internal sealed class SelfTest(App app, string folder)
             CheckStrip("sau khi Explorer khởi động lại");
             Capture("explorer-restarted");
             await CheckDisconnect();
+            await CheckProfiles();
         }
         catch (Exception error)
         {
@@ -192,6 +196,95 @@ internal sealed class SelfTest(App app, string folder)
         Check("bật lại thì thấy mất mạng", app.Model.StripNetworkText == "Mất mạng", app.Model.StripNetworkText);
         app.Network.Fake = null;
         await WaitFor(() => app.Model.Network.Link is not null);
+    }
+
+    private static readonly NetworkProfile
+        Home = new(Guid.NewGuid(), "Nhà", "Wi-Fi", new()),
+        Office = new(Guid.NewGuid(), "Công ty", "Wi-Fi", new(new("10.0.0.5", "255.255.255.0", "10.0.0.1"), "10.0.0.2"));
+
+    private async Task CaptureTools(string name)
+    {
+        var tools = app.Model.Tools;
+        var saved = tools.Profiles;
+        tools.Profiles = [Home, Office];
+        await Task.Delay(1500);
+        List<WifiNetwork> wifi = [new("Nhà mình 5G", 92, WifiSecurity.Password, true, true), new("Văn phòng", 70, WifiSecurity.Enterprise, true),
+            new("Cà phê góc phố", 55, WifiSecurity.Open, false), new("Hàng xóm", 20, WifiSecurity.Password, false)];
+        List<VpnService> vpns = [new("Tailscale", VpnState.On, true), new("VPN công ty", VpnState.Off, false)];
+        foreach (var showsList in new[] { false, true })
+        {
+            tools.Fake(wifi, vpns, showsList);
+            app.Flyout?.ShowTab(FlyoutTab.Network);
+            await Task.Delay(700);
+            CheckFlyout($"điều khiển mạng {(showsList ? "có danh sách " : "")}{name}");
+            Capture($"{name}-tools{(showsList ? "-wifi" : "")}");
+        }
+        tools.CloseWifiList();
+        var window = app.OpenProfiles();
+        await Task.Delay(1200);
+        Capture($"{name}-profiles");
+        window.Edit(Office);
+        await Task.Delay(700);
+        Capture($"{name}-profile-edit");
+        window.Close();
+        tools.Profiles = saved;
+        await Task.Delay(1000);
+    }
+
+    /// <summary>Những phần không cần phần cứng Wi-Fi: đọc VPN, đọc cấu hình, chạy script thật.</summary>
+    private async Task CheckNetworkTools()
+    {
+        log.Add($"Wi-Fi: {WifiControl.IsOn?.ToString() ?? "máy không có"}; VPN: {string.Join(", ", VpnService.All())}");
+        // Tạo một VPN giả để thử đọc danh sách và lỗi khi nối; máy chủ này không tồn tại.
+        Tool.Run("powershell.exe", ["-NoProfile", "-Command", "Add-VpnConnection -Name 'VPN thử á' -ServerAddress 'vpn.invalid' -TunnelType Ikev2"], 60);
+        var vpn = VpnService.All().Find(item => item.Name == "VPN thử á");
+        Check("thấy VPN của Windows", vpn is { State: VpnState.Off }, $"{vpn}");
+        if (vpn is not null)
+        {
+            var error = await Task.Run(() => vpn.Set(true));
+            Check("VPN hỏng thì báo lỗi", error is not null, error ?? "");
+        }
+        Tool.Run("powershell.exe", ["-NoProfile", "-Command", "Remove-VpnConnection -Name 'VPN thử á' -Force"], 60);
+
+        var scripts = new NetworkScripts(Path.Combine(Path.GetTempPath(), "lappg á network.d"), 4);
+        Directory.CreateDirectory(scripts.Folder);
+        File.WriteAllText(Path.Combine(scripts.Folder, "10-a.cmd"), "@echo %1 %2 %CONNECTIVITY_STATE%>cmd.txt\r\n");
+        File.WriteAllText(Path.Combine(scripts.Folder, "20-b.ps1"), "\"$($args[0]) $($args[1]) $env:CONNECTION_ID\" | Out-File ps.txt -Encoding utf8\nexit 3\n");
+        File.WriteAllText(Path.Combine(scripts.Folder, "30-c.cmd"), "@ping -n 30 127.0.0.1 >nul\r\n");
+        File.WriteAllText(Path.Combine(scripts.Folder, "note.txt"), "x");
+        var status = new NetworkStatus(new(5, LinkKind.Wifi), [], Connectivity.Full);
+        var failures = await Task.Run(() => scripts.Run(new(NetworkChange.VpnUp, Vpn: "A & echo hỏng"), status));
+        string Text(string file) => File.Exists(Path.Combine(scripts.Folder, file)) ? File.ReadAllText(Path.Combine(scripts.Folder, file)).Trim() : "(không có)";
+        Check("script .cmd nhận đúng tham số", Text("cmd.txt") == "5 vpn-up FULL", Text("cmd.txt"));
+        Check("script .ps1 nhận đúng tham số", Text("ps.txt") == "5 vpn-up A & echo hỏng", Text("ps.txt"));
+        Check("báo script lỗi và quá giờ", failures is ["20-b.ps1: mã 3", "30-c.cmd: quá 4 giây"], string.Join("; ", failures));
+        Directory.Delete(scripts.Folder, true);
+    }
+
+    /// <summary>Đổi cấu hình thật của card: một hồ sơ dùng được, rồi một hồ sơ hỏng phải tự hoàn tác.</summary>
+    private async Task CheckProfiles()
+    {
+        if (Environment.GetEnvironmentVariable("LAPPG_TEST_NETWORK") is null) return;
+        await Task.Delay(5000);
+        var index = app.Model.Network.Link?.Index;
+        var card = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+            .First(item => item.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up && item.GetIPProperties().GetIPv4Properties()?.Index == index);
+        var ip = card.GetIPProperties().UnicastAddresses.First(item => item.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
+        var original = NetworkConfigurator.Read(card.Name);
+        Check("đọc được cấu hình card", original is { Manual: null }, $"{card.Name}: {original}");
+        // Phòng khi app hỏng giữa chừng: sau 3 phút trả về DHCP để máy còn gửi được kết quả.
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c ping -n 180 127.0.0.1 >nul & netsh interface ipv4 set address name={index} source=dhcp & netsh interface ipv4 set dnsservers name={index} source=dhcp") { CreateNoWindow = true });
+        var link = app.Model.Network.Link!;
+        var good = new NetworkSettings(new(ip.Address.ToString(), ip.IPv4Mask.ToString(), link.Router!), link.Dns!.Split(',')[0].Trim());
+
+        var tools = app.Model.Tools;
+        await tools.Apply(new(Guid.NewGuid(), "tốt", card.Name, good));
+        Check("hồ sơ dùng được thì giữ", NetworkConfigurator.Read(card.Name) == good && tools.Message is null, $"{NetworkConfigurator.Read(card.Name)} {tools.Message}");
+        await tools.Apply(new(Guid.NewGuid(), "hỏng", card.Name, good with { Dns = "192.0.2.1" }));
+        Check("hồ sơ hỏng thì tự hoàn tác", NetworkConfigurator.Read(card.Name) == good && !NetworkConfigurator.HasCheckpoint && tools.Message?.Contains("trả lại") == true,
+            $"{NetworkConfigurator.Read(card.Name)} {tools.Message}");
+        await tools.Apply(new(Guid.NewGuid(), "cũ", card.Name, original!));
+        Check("về lại DHCP", NetworkConfigurator.Read(card.Name) == original && tools.Message is null, $"{NetworkConfigurator.Read(card.Name)} {tools.Message}");
     }
 
     /// <summary>Trả địa chỉ IP rồi xin lại. Lệnh chạy riêng để mạng luôn được nối lại, kể cả khi app hỏng giữa chừng.</summary>

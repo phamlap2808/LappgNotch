@@ -142,7 +142,80 @@
                 </StackPanel>
               </Border>
             </UniformGrid>
-            <Border Style="{StaticResource CardBox}" Margin="0,8,0,0" Padding="15,3" Visibility="{Binding HasNetworkDetails, Mode=OneWay, Converter={StaticResource Shown}}">
+            <Border x:Name="NetworkControls" Style="{StaticResource CardBox}" Margin="0,8,0,0" Padding="15,6" DataContext="{Binding Tools}"
+                    Visibility="{Binding HasControls, Mode=OneWay, Converter={StaticResource Shown}}">
+              <StackPanel>
+                <DockPanel Height="36" Visibility="{Binding HasWifi, Mode=OneWay, Converter={StaticResource Shown}}">
+                  <TextBlock Style="{StaticResource Icon}" FontSize="14" Width="20" Margin="0,0,10,0" Text="&#xE701;" />
+                  <Button x:Name="WifiSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Tag="{Binding IsWifiOn, Mode=OneWay}" AutomationProperties.Name="Wi-Fi" />
+                  <Button x:Name="WifiButton" DockPanel.Dock="Right" Style="{StaticResource Command}" Height="26" Padding="11,0" Visibility="{Binding HasWifiButton, Mode=OneWay, Converter={StaticResource Shown}}">
+                    <TextBlock Text="{Binding WifiButton, Mode=OneWay}" /></Button>
+                  <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding WifiName, Mode=OneWay}" />
+                </DockPanel>
+                <ItemsControl x:Name="VpnList" Focusable="False" ItemsSource="{Binding VpnRows, Mode=OneWay}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <DockPanel Height="36">
+                        <TextBlock Style="{StaticResource Icon}" FontSize="14" Width="20" Margin="0,0,10,0" Text="&#xE72E;" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Switch}" Tag="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding IsEnabled, Mode=OneWay}" AutomationProperties.Name="{Binding Name, Mode=OneWay}" />
+                        <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name, Mode=OneWay}" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DockPanel MinHeight="36" Visibility="{Binding HasProfiles, Mode=OneWay, Converter={StaticResource Shown}}">
+                  <TextBlock Style="{StaticResource Icon}" FontSize="14" Width="20" Margin="0,0,10,0" Text="&#xE9E9;" />
+                  <TextBlock FontWeight="SemiBold" Margin="0,0,12,0" Text="Hồ sơ" />
+                  <ItemsControl x:Name="ProfileList" Focusable="False" HorizontalAlignment="Right" ItemsSource="{Binding ProfileRows, Mode=OneWay}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button x:Name="Chip" Style="{StaticResource Command}" Height="26" Padding="11,0" Margin="6,3,0,3" IsEnabled="{Binding IsEnabled, Mode=OneWay}" ToolTip="{Binding Summary, Mode=OneWay}">
+                          <TextBlock x:Name="ChipText" MaxWidth="120" TextTrimming="CharacterEllipsis" Text="{Binding Name, Mode=OneWay}" /></Button>
+                        <DataTemplate.Triggers>
+                          <DataTrigger Binding="{Binding IsActive, Mode=OneWay}" Value="True">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SwitchOn}" />
+                            <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource OnAccent}" />
+                            <Setter TargetName="ChipText" Property="FontWeight" Value="SemiBold" />
+                          </DataTrigger>
+                        </DataTemplate.Triggers>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </DockPanel>
+                <TextBlock Margin="0,4,0,8" TextWrapping="Wrap" LineHeight="17" Text="{Binding Message, Mode=OneWay}" Visibility="{Binding HasMessage, Mode=OneWay, Converter={StaticResource Shown}}" />
+                <DockPanel Margin="0,4,0,8" Visibility="{Binding NeedsRestore, Mode=OneWay, Converter={StaticResource Shown}}">
+                  <Button x:Name="RestoreNetwork" DockPanel.Dock="Right" Style="{StaticResource Command}" Height="26" Padding="11,0" Margin="10,0,0,0"><TextBlock Text="Trả lại" /></Button>
+                  <TextBlock TextWrapping="Wrap" Text="Lần đổi hồ sơ trước chưa xong, cấu hình cũ vẫn còn giữ" />
+                </DockPanel>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBox}" Margin="0,8,0,0" Padding="6" Height="176" DataContext="{Binding Tools}" Visibility="{Binding ShowsWifiList, Mode=OneWay, Converter={StaticResource Shown}}">
+              <Grid>
+                <StackPanel VerticalAlignment="Center" Margin="20,0" Visibility="{Binding HasWifiHint, Mode=OneWay, Converter={StaticResource Shown}}">
+                  <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding WifiHint, Mode=OneWay}" />
+                  <Button x:Name="OpenLocation" Style="{StaticResource Command}" Height="28" Margin="0,10,0,0" HorizontalAlignment="Center" Visibility="{Binding NeedsLocation, Mode=OneWay, Converter={StaticResource Shown}}">
+                    <TextBlock Text="Mở Cài đặt" /></Button>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                  <ItemsControl x:Name="WifiList" Focusable="False" ItemsSource="{Binding WifiRows, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button Style="{StaticResource Flat}" Height="34" Padding="9,0" HorizontalContentAlignment="Stretch">
+                          <DockPanel>
+                            <TextBlock Style="{StaticResource Icon}" FontSize="14" Width="20" Margin="0,0,10,0" Foreground="{DynamicResource Text}" Text="{Binding Icon, Mode=OneWay}" />
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Margin="8,0,0,0" Text="&#xE72E;" Visibility="{Binding IsLocked, Mode=OneWay, Converter={StaticResource Shown}}" />
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Subtle}" Margin="8,0,0,0" Text="{Binding Detail, Mode=OneWay}" />
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding Name, Mode=OneWay}" />
+                          </DockPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Grid>
+            </Border>
+            <Border Style="{StaticResource CardBox}" Margin="0,8,0,0" Padding="15,3" Visibility="{Binding ShowsNetworkDetails, Mode=OneWay, Converter={StaticResource Shown}}">
               <ItemsControl ItemsSource="{Binding NetworkDetails, Mode=OneWay}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>

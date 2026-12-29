@@ -42,8 +42,16 @@ internal partial class FlyoutWindow : Window
         NetworkTab.Click += (_, _) => ShowTab(FlyoutTab.Network);
         ClearHistory.Click += (_, _) => { model.ClearHistory(); ShowTab(FlyoutTab.History); };
         LogIn.Click += (_, _) => { LogInClicked?.Invoke(); Close(); };
+        var tools = model.Tools;
+        WifiSwitch.Click += (_, _) => tools.ToggleWifi(model.Network.Link?.Kind == LinkKind.Wifi);
+        WifiButton.Click += (_, _) => tools.PressWifiButton();
+        OpenLocation.Click += (_, _) => { NetworkTools.OpenLocationSettings(); Close(); };
+        RestoreNetwork.Click += (_, _) => _ = tools.Restore();
+        VpnList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) => { if (Row<VpnRow>(e) is { } row) tools.Toggle(row); }));
+        WifiList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) => { if (Row<WifiRow>(e) is { } row) tools.Join(row); }));
+        ProfileList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) => { if (Row<ProfileRow>(e) is { IsActive: false } row) _ = tools.Apply(row.Profile); }));
         model.PropertyChanged += OnModelChanged;
-        Closed += (_, _) => model.PropertyChanged -= OnModelChanged;
+        Closed += (_, _) => { model.PropertyChanged -= OnModelChanged; if (!isAlert) tools.CloseWifiList(); };
         ShowTab(FlyoutTab.Overview);
         CloseMessage.Click += (_, _) => Close();
         Message.MouseLeftButtonUp += (_, _) => { MessageClicked?.Invoke(); Close(); };
@@ -64,6 +72,8 @@ internal partial class FlyoutWindow : Window
     public event Action? LogInClicked;
     public event Action<Origin>? OriginClicked;
     public event Action<HistoryItem>? HistoryClicked;
+
+    private static T? Row<T>(RoutedEventArgs e) where T : class => (e.OriginalSource as FrameworkElement)?.DataContext as T;
 
     private void OpenOrigin(Session? session)
     {
@@ -96,6 +106,7 @@ internal partial class FlyoutWindow : Window
         ClearHistory.Visibility = isHistory && model.HasHistory ? Visibility.Visible : Visibility.Collapsed;
         (tab switch { FlyoutTab.History => HistoryTab, FlyoutTab.Network => NetworkTab, _ => OverviewTab }).IsChecked = true;
         if (isHistory) model.MarkHistoryRead();
+        if (tab == FlyoutTab.Network && !KeepsOpen) model.Tools.Refresh();
     }
 
     private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

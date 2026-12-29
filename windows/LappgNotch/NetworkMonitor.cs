@@ -9,7 +9,7 @@ using System.Windows.Threading;
 namespace LappgNotch;
 
 /// <summary>
-/// Theo dõi kết nối mạng. Chỉ đọc, không đổi cấu hình mạng. Tạo và gọi trên luồng giao diện.
+/// Theo dõi kết nối mạng. Chỉ đọc; việc đổi mạng nằm ở NetworkTools. Tạo và gọi trên luồng giao diện.
 /// Cách tổ chức học từ NetworkManager (cổng chính, mức kết nối, bộ phát sự kiện), mã viết riêng.
 /// </summary>
 internal sealed class NetworkMonitor : IDisposable
@@ -150,7 +150,7 @@ internal sealed class NetworkMonitor : IDisposable
     }
 
     /// <summary>Hỏi bảng định tuyến xem gói tin ra Internet sẽ đi cổng nào. Không gửi gì ra mạng.</summary>
-    private static unsafe int? Primary()
+    internal static unsafe int? Primary()
     {
         var address = stackalloc byte[28]; // SOCKADDR_IN hoặc SOCKADDR_IN6
         foreach (var (target, family) in new[] { ("1.1.1.1", AddressFamily.InterNetwork), ("2606:4700:4700::1111", AddressFamily.InterNetworkV6) })
@@ -190,7 +190,7 @@ internal sealed class NetworkMonitor : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    private static async Task<Connectivity> Probe(CancellationToken stop)
+    internal static async Task<Connectivity> Probe(CancellationToken stop)
     {
         // Mỗi lần một kết nối mới, không cookie; bị chuyển hướng tức là gặp trang đăng nhập nên không đi theo.
         using var handler = new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false };

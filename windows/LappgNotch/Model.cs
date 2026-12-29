@@ -173,8 +173,11 @@ internal sealed class AppModel : INotifyPropertyChanged
     // MARK: Mạng
 
     public NetworkStatus Network { get; private set; } = new(null, [], Connectivity.Unknown);
+    public NetworkTools Tools { get; } = new();
     private NetworkEvent? networkEvent;
     private bool reportsNetwork = true;
+
+    public AppModel() => Tools.PropertyChanged += (_, _) => Changed();
 
     public void Show(NetworkStatus status)
     {
@@ -209,7 +212,8 @@ internal sealed class AppModel : INotifyPropertyChanged
     public bool NeedsLogin => Network.Connectivity == Connectivity.Portal;
     /// <summary>Dựng một lần mỗi khi mạng đổi, để danh sách không phải vẽ lại theo nhịp số liệu.</summary>
     public IReadOnlyList<NetworkDetail> NetworkDetails { get; private set; } = [];
-    public bool HasNetworkDetails => NetworkDetails.Count > 0;
+    /// <summary>Danh sách Wi-Fi mở ra thì thay chỗ phần chi tiết, để bảng không quá cao.</summary>
+    public bool ShowsNetworkDetails => NetworkDetails.Count > 0 && !Tools.ShowsWifiList;
     public IReadOnlyList<double> DownHistory => Relative(down);
     public IReadOnlyList<double> UpHistory => Relative(up);
     public Brush UpBrush => Palette.ForText(Palette.Hermes);

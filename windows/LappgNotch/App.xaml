@@ -54,6 +54,31 @@
       <Setter Property="Padding" Value="14,0" />
     </Style>
 
+    <!-- Công tắc. Là nút thường, Tag cho biết đang bật: bấm chỉ gửi yêu cầu, trạng thái thật do hệ thống trả về. -->
+    <Style x:Key="Switch" TargetType="Button">
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="Margin" Value="10,0,0,0" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Back" Width="40" Height="20" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SubtleText}" Background="Transparent">
+              <Border x:Name="Knob" Width="12" Height="12" CornerRadius="6" Margin="3,0" HorizontalAlignment="Left" Background="{DynamicResource SubtleText}" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter TargetName="Back" Property="Background" Value="{DynamicResource SwitchOn}" />
+                <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource SwitchOn}" />
+                <Setter TargetName="Knob" Property="Background" Value="{DynamicResource OnAccent}" />
+                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+              </DataTrigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Text}" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <!-- Tab kiểu Windows 11: chữ và vạch ngắn bên dưới. -->
     <Style x:Key="Tab" TargetType="RadioButton">
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
