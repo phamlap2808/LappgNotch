@@ -66,6 +66,8 @@ internal sealed partial record HistoryItem
     public bool IsPlain => !IsAlert && Icon is null;
 }
 
+internal sealed record NetworkDetail(string Label, string Value, bool HasLine);
+
 /// <summary>Màu dùng chung với bản macOS.</summary>
 internal static class Palette
 {
@@ -105,7 +107,7 @@ internal static class Palette
 internal sealed class AppModel : INotifyPropertyChanged
 {
     public const int Capacity = 30;
-    private readonly List<double> cpu = [], gpu = [], memory = [];
+    private readonly List<double> cpu = [], gpu = [], memory = [], down = [], up = [];
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -167,6 +169,93 @@ internal sealed class AppModel : INotifyPropertyChanged
     public IReadOnlyList<double> CpuHistory => [.. cpu];
     public IReadOnlyList<double> GpuHistory => [.. gpu];
     public IReadOnlyList<double> MemoryHistory => [.. memory];
+
+    // MARK: Mạng
+
+    public NetworkStatus Network { get; private set; } = new(null, [], Connectivity.Unknown);
+    private NetworkEvent? networkEvent;
+    private bool reportsNetwork = true;
+
+    public void Show(NetworkStatus status)
+    {
+        Network = status;
+        NetworkDetails = Details(status);
+        Changed();
+    }
+
+    /// <summary>Tin vừa xảy ra, hiện ở thanh nhỏ một lúc rồi thôi (null).</summary>
+    public void Show(NetworkEvent? change) { networkEvent = change; Changed(); }
+    /// <summary>Tắt thì thanh nhỏ không nhắc gì về mạng; tab Mạng vẫn đủ.</summary>
+    public bool ReportsNetwork { set { reportsNetwork = value; Changed(); } }
+
+    public string NetworkName => Network.Link?.Kind switch
+    {
+        null => Network.Connectivity == Connectivity.Unknown ? "Đang đọc" : "Không có mạng",
+        var kind => KindName(kind.Value),
+    };
+    public string NetworkSummary => Network.Connectivity switch
+    {
+        Connectivity.None => "Máy chưa nối vào mạng nào", Connectivity.Portal => "Mạng này đòi đăng nhập trên trang web",
+        Connectivity.Limited => "Đã nối nhưng không ra được Internet", Connectivity.Full => "Có Internet",
+        _ => Network.Link is null ? "" : "Đã kết nối",
+    };
+    public string NetworkIcon => Network.Link is null && Network.HasProblem ? "\uF384" : Network.HasProblem ? "\uE7BA" : KindIcon(Network.Link?.Kind);
+    public Brush NetworkBrush => Palette.ForText(Network.Connectivity switch
+    {
+        Connectivity.None => Palette.Failed, Connectivity.Portal or Connectivity.Limited => Palette.Waiting, _ => Palette.Cpu,
+    });
+    public string VpnText => string.Join(", ", Network.Vpns);
+    public bool HasVpn => Network.Vpns.Count > 0;
+    public bool NeedsLogin => Network.Connectivity == Connectivity.Portal;
+    /// <summary>Dựng một lần mỗi khi mạng đổi, để danh sách không phải vẽ lại theo nhịp số liệu.</summary>
+    public IReadOnlyList<NetworkDetail> NetworkDetails { get; private set; } = [];
+    public bool HasNetworkDetails => NetworkDetails.Count > 0;
+    public IReadOnlyList<double> DownHistory => Relative(down);
+    public IReadOnlyList<double> UpHistory => Relative(up);
+    public Brush UpBrush => Palette.ForText(Palette.Hermes);
+
+    /// <summary>So với đỉnh trong khoảng đang xem; sàn 100 KB/s để mạng rảnh không trông như bận.</summary>
+    private static IReadOnlyList<double> Relative(List<double> values)
+    {
+        var peak = Math.Max(100_000, values.Count > 0 ? values.Max() : 0);
+        return [.. values.Select(value => value / peak)];
+    }
+
+    private static IReadOnlyList<NetworkDetail> Details(NetworkStatus status)
+    {
+        if (status.Link is not { } link) return [];
+        (string Label, string? Value)[] rows =
+        [
+            ("Địa chỉ IP", link.Address), ("Router", link.Router), ("DNS", link.Dns),
+            ("Tốc độ liên kết Wi-Fi", link.WifiRate is { } rate ? $"{rate:0} Mb/s" : null),
+        ];
+        return [.. rows.Where(row => row.Value is not null).Select((row, i) => new NetworkDetail(row.Label, row.Value!, i > 0))];
+    }
+
+    private static string KindName(LinkKind kind) => kind switch { LinkKind.Wifi => "Wi-Fi", LinkKind.Ethernet => "Mạng dây", _ => "Mạng khác" };
+    private static string KindIcon(LinkKind? kind) => kind switch { LinkKind.Wifi => "\uE701", LinkKind.Ethernet => "\uE839", _ => "\uE774" };
+
+    /// <summary>Tin vừa xảy ra được ưu tiên; sau đó chỉ còn sự cố là ở lại.</summary>
+    private (string Icon, string Text, Brush Brush)? StripNetwork => !reportsNetwork ? null : networkEvent switch
+    {
+        { Change: NetworkChange.Connected } e => (KindIcon(e.Kind), $"Đã nối {KindName(e.Kind)}", Palette.Done),
+        { Change: NetworkChange.Online } => ("\uE73E", "Đã có Internet", Palette.Done),
+        { Change: NetworkChange.VpnUp } e => ("\uE72E", $"Đã bật {e.Vpn}", Palette.Cpu),
+        { Change: NetworkChange.VpnDown } e => ("\uE785", $"Đã tắt {e.Vpn}", Palette.Waiting),
+        _ => Network.Connectivity switch
+        {
+            Connectivity.None => (NetworkIcon, "Mất mạng", Palette.Failed),
+            Connectivity.Portal => (NetworkIcon, "Cần đăng nhập", Palette.Waiting),
+            Connectivity.Limited => (NetworkIcon, "Không có Internet", Palette.Waiting),
+            _ => null,
+        },
+    };
+    public bool HasStripNetwork => StripNetwork is not null;
+    public bool HasNoStripNetwork => !HasStripNetwork;
+    public string StripNetworkIcon => StripNetwork?.Icon ?? "";
+    public string StripNetworkText => StripNetwork?.Text ?? "";
+    public Brush? StripNetworkBrush => StripNetwork is { } item ? Palette.ForText(item.Brush) : null;
+
     public string StripText => First is { } session
         ? session.State switch { SessionState.Waiting => "Chờ bạn", SessionState.Failed => "Dừng vì lỗi", SessionState.Done => "Đã xong",
             SessionState.Idle => "Sẵn sàng", _ => session.HasTasks ? session.Progress : "Đang chạy" }
@@ -179,6 +268,8 @@ internal sealed class AppModel : INotifyPropertyChanged
         Append(cpu, next.Cpu);
         Append(gpu, next.Gpu);
         Append(memory, next.Memory);
+        Append(down, next.Down);
+        Append(up, next.Up);
         Changed();
     }
 

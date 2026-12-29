@@ -37,6 +37,7 @@ internal sealed class SelfTest(App app, string folder)
             CheckStrip("màn hình rộng");
 
             await CheckToasts();
+            await CheckNetwork();
             await CheckHook();
             await CheckOrder();
             await CheckConsoleWindow();
@@ -56,13 +57,24 @@ internal sealed class SelfTest(App app, string folder)
                 CheckFlyout($"bảng {name}");
                 Capture($"{name}-panel");
                 await MeasureCost($"bảng {name}");
-                app.Flyout?.ShowHistory(true);
+                app.Flyout?.ShowTab(FlyoutTab.History);
                 await Task.Delay(700);
                 CheckFlyout($"lịch sử {name}");
                 Check($"lịch sử {name} có thông báo", app.Model.HistoryItems.Any(item => item.Title == "Tối nay họp") && !app.Model.HasUnread,
                     $"{app.Model.HistoryItems.Count} mục");
                 Capture($"{name}-history");
                 await MeasureCost($"lịch sử {name}");
+                foreach (var (state, status) in NetworkSamples())
+                {
+                    app.Network!.Fake = status;
+                    app.Flyout?.ShowTab(FlyoutTab.Network);
+                    await Task.Delay(700);
+                    CheckFlyout($"mạng {state} {name}");
+                    CheckStrip($"mạng {state} {name}");
+                    Capture($"{name}-network-{state}");
+                }
+                await MeasureCost($"mạng {name}");
+                app.Network!.Fake = null;
                 app.TogglePanel();
                 await Task.Delay(500);
                 await Send(("hook_event_name", "PermissionRequest"), ("session_id", "a"), ("tool_name", "Bash"));
@@ -85,6 +97,7 @@ internal sealed class SelfTest(App app, string folder)
             await Task.Delay(2000);
             CheckStrip("sau khi Explorer khởi động lại");
             Capture("explorer-restarted");
+            await CheckDisconnect();
         }
         catch (Exception error)
         {
@@ -136,6 +149,63 @@ internal sealed class SelfTest(App app, string folder)
         Check("tắt tính năng thì app không hiện toast", app.Flyout is null, "");
         Capture("toast-off");
         await Task.Delay(7000);
+    }
+
+    // MARK: Mạng
+
+    private static (string, NetworkStatus)[] NetworkSamples()
+    {
+        var wifi = new NetworkLink(5, LinkKind.Wifi, "192.168.1.20", "192.168.1.1", "1.1.1.1, 8.8.8.8", 780);
+        return
+        [
+            ("full", new(wifi, ["Tailscale"], Connectivity.Full)), ("portal", new(wifi, [], Connectivity.Portal)),
+            ("offline", NetworkStatus.Offline),
+        ];
+    }
+
+    private async Task CheckNetwork()
+    {
+        await WaitFor(() => app.Model.Network.Link is not null);
+        var status = app.Model.Network;
+        Check("đọc được cổng đang ra mạng", status is { Link: { Address: not null, Router: not null, Dns: not null }, HasProblem: false }, $"{status.Identity}");
+        app.ChecksInternet = true;
+        await WaitFor(() => app.Model.Network.Connectivity == Connectivity.Full, 20);
+        Check("kiểm tra thấy có Internet", app.Model.Network.Connectivity == Connectivity.Full, $"{app.Model.Network.Connectivity}");
+        app.ChecksInternet = false;
+        Check("tắt kiểm tra thì về chưa rõ", app.Model.Network.Connectivity == Connectivity.Unknown, $"{app.Model.Network.Connectivity}");
+
+        app.Network!.Fake = status with { Vpns = ["Tailscale"] };
+        await WaitFor(() => app.Model.HasStripNetwork, 4);
+        Check("thanh nhỏ báo bật VPN", app.Model.StripNetworkText == "Đã bật Tailscale", app.Model.StripNetworkText);
+        await Task.Delay(400);
+        CheckStrip("khi báo VPN");
+        Capture("network-vpn");
+        await WaitFor(() => !app.Model.HasStripNetwork);
+        Check("tin về mạng tự hết", !app.Model.HasStripNetwork, app.Model.StripNetworkText);
+        app.Network.Fake = null;
+        await Task.Delay(7000); // tin "Đã tắt" hiện rồi hết
+
+        app.ReportsNetwork = false;
+        app.Network.Fake = NetworkStatus.Offline;
+        Check("tắt báo mạng thì thanh nhỏ im", !app.Model.HasStripNetwork, app.Model.StripNetworkText);
+        app.ReportsNetwork = true;
+        Check("bật lại thì thấy mất mạng", app.Model.StripNetworkText == "Mất mạng", app.Model.StripNetworkText);
+        app.Network.Fake = null;
+        await WaitFor(() => app.Model.Network.Link is not null);
+    }
+
+    /// <summary>Trả địa chỉ IP rồi xin lại. Lệnh chạy riêng để mạng luôn được nối lại, kể cả khi app hỏng giữa chừng.</summary>
+    private async Task CheckDisconnect()
+    {
+        if (Environment.GetEnvironmentVariable("LAPPG_TEST_NETWORK") is null) { log.Add("bỏ qua ngắt mạng thật"); return; }
+        Process.Start(new ProcessStartInfo("cmd.exe", "/d /c ipconfig /release & ping -n 14 127.0.0.1 & ipconfig /renew") { CreateNoWindow = true });
+        await WaitFor(() => app.Model.Network.Link is null, 12);
+        Check("mất mạng thật thì app biết", app.Model.Network.Link is null, $"{app.Model.Network.Identity}");
+        Check("thanh nhỏ báo mất mạng", app.Model.StripNetworkText == "Mất mạng", app.Model.StripNetworkText);
+        await Task.Delay(500);
+        Capture("network-lost");
+        await WaitFor(() => app.Model.StripNetworkText.StartsWith("Đã nối"), 60);
+        Check("nối lại thì app báo", app.Model.StripNetworkText.StartsWith("Đã nối"), $"{app.Model.StripNetworkText} {app.Model.Network.Identity}");
     }
 
     // MARK: Claude và Hermes

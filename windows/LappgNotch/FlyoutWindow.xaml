@@ -47,6 +47,7 @@
                         Visibility="{Binding HasUnread, Mode=OneWay, Converter={StaticResource Shown}}">
                   <TextBlock Text="{Binding UnreadText, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Panel}" HorizontalAlignment="Center" /></Border>
               </StackPanel></RadioButton>
+            <RadioButton x:Name="NetworkTab" Style="{StaticResource Tab}" Margin="22,0,0,0"><TextBlock Style="{StaticResource Title}" Text="Mạng" /></RadioButton>
             <Button x:Name="ClearHistory" DockPanel.Dock="Right" Style="{StaticResource Flat}" Height="28" Padding="10,0" Visibility="Collapsed">
               <TextBlock Style="{StaticResource Subtle}" Text="Xoá hết" /></Button>
           </DockPanel>
@@ -103,6 +104,60 @@
             <!-- Mờ dần ở đáy để biết còn cuộn được. -->
             <Border Height="32" VerticalAlignment="Bottom" IsHitTestVisible="False" Background="{DynamicResource Fade}" />
           </Grid>
+
+          <StackPanel x:Name="NetworkPage" Visibility="Collapsed">
+            <Border Style="{StaticResource CardBox}" Padding="15,13">
+              <DockPanel>
+                <TextBlock Style="{StaticResource Icon}" FontSize="24" Width="28" TextAlignment="Center" Margin="0,0,14,0" Text="{Binding NetworkIcon, Mode=OneWay}" Foreground="{Binding NetworkBrush, Mode=OneWay}" />
+                <Button x:Name="LogIn" DockPanel.Dock="Right" Style="{StaticResource Command}" Margin="10,0,0,0" Background="{Binding NetworkBrush, Mode=OneWay}"
+                        Visibility="{Binding NeedsLogin, Mode=OneWay, Converter={StaticResource Shown}}">
+                  <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource OnAccent}" Text="Đăng nhập" /></Button>
+                <StackPanel>
+                  <DockPanel LastChildFill="False">
+                    <TextBlock Style="{StaticResource Title}" FontSize="15" Text="{Binding NetworkName, Mode=OneWay}" />
+                    <Border Margin="9,1,0,0" Height="19" CornerRadius="9.5" Padding="8,0" Background="{DynamicResource Button}" MaxWidth="190"
+                            Visibility="{Binding HasVpn, Mode=OneWay, Converter={StaticResource Shown}}">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" FontSize="10" Margin="0,0,5,0" Text="&#xE72E;" Foreground="{Binding CpuBrush, Mode=OneWay}" />
+                        <TextBlock FontSize="11" FontWeight="SemiBold" MaxWidth="155" TextTrimming="CharacterEllipsis" Text="{Binding VpnText, Mode=OneWay}" />
+                      </StackPanel></Border>
+                  </DockPanel>
+                  <TextBlock Style="{StaticResource Subtle}" Margin="0,1,0,0" TextWrapping="Wrap" Text="{Binding NetworkSummary, Mode=OneWay}" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <UniformGrid Rows="1" Margin="0,8,-8,0">
+              <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Subtle}" Text="Tải xuống" />
+                  <TextBlock Style="{StaticResource Metric}" FontSize="20" Text="{Binding DownText, Mode=OneWay}" />
+                  <app:Sparkline Height="30" Brush="{Binding CpuBrush, Mode=OneWay}" Values="{Binding DownHistory, Mode=OneWay}" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource CardBox}" Padding="13,10,13,12" Margin="0,0,8,0">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Subtle}" Text="Tải lên" />
+                  <TextBlock Style="{StaticResource Metric}" FontSize="20" Text="{Binding UpText, Mode=OneWay}" />
+                  <app:Sparkline Height="30" Brush="{Binding UpBrush, Mode=OneWay}" Values="{Binding UpHistory, Mode=OneWay}" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+            <Border Style="{StaticResource CardBox}" Margin="0,8,0,0" Padding="15,3" Visibility="{Binding HasNetworkDetails, Mode=OneWay, Converter={StaticResource Shown}}">
+              <ItemsControl ItemsSource="{Binding NetworkDetails, Mode=OneWay}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid>
+                      <Border Height="1" VerticalAlignment="Top" Background="{DynamicResource Line}" Visibility="{Binding HasLine, Mode=OneWay, Converter={StaticResource Shown}}" />
+                      <DockPanel Margin="0,9">
+                        <TextBlock Style="{StaticResource Subtle}" Margin="0,0,14,0" Text="{Binding Label, Mode=OneWay}" />
+                        <TextBlock HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Text="{Binding Value, Mode=OneWay}" />
+                      </DockPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
 
           <StackPanel x:Name="OverviewPage">
             <Border Style="{StaticResource CardBox}" Padding="20,22" Visibility="{Binding HasNoSessions, Mode=OneWay, Converter={StaticResource Shown}}">

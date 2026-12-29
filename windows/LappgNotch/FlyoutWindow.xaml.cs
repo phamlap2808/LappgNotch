@@ -13,6 +13,8 @@ namespace LappgNotch;
 
 internal enum FlyoutKind { Dashboard, Alert, Toast }
 
+internal enum FlyoutTab { Overview, History, Network }
+
 /// <summary>Bảng trượt lên từ thanh tác vụ; cũng dùng cho thông báo.</summary>
 internal partial class FlyoutWindow : Window
 {
@@ -35,12 +37,14 @@ internal partial class FlyoutWindow : Window
         ShowActivated = !isAlert;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = Top = -10000;
-        OverviewTab.Click += (_, _) => ShowHistory(false);
-        HistoryTab.Click += (_, _) => ShowHistory(true);
-        ClearHistory.Click += (_, _) => { model.ClearHistory(); ShowHistory(true); };
+        OverviewTab.Click += (_, _) => ShowTab(FlyoutTab.Overview);
+        HistoryTab.Click += (_, _) => ShowTab(FlyoutTab.History);
+        NetworkTab.Click += (_, _) => ShowTab(FlyoutTab.Network);
+        ClearHistory.Click += (_, _) => { model.ClearHistory(); ShowTab(FlyoutTab.History); };
+        LogIn.Click += (_, _) => { LogInClicked?.Invoke(); Close(); };
         model.PropertyChanged += OnModelChanged;
         Closed += (_, _) => model.PropertyChanged -= OnModelChanged;
-        ShowHistory(false);
+        ShowTab(FlyoutTab.Overview);
         CloseMessage.Click += (_, _) => Close();
         Message.MouseLeftButtonUp += (_, _) => { MessageClicked?.Invoke(); Close(); };
         Dismiss.Click += (_, _) => Close();
@@ -57,6 +61,7 @@ internal partial class FlyoutWindow : Window
     }
 
     public event Action<Agent>? ConnectClicked;
+    public event Action? LogInClicked;
     public event Action<Origin>? OriginClicked;
     public event Action<HistoryItem>? HistoryClicked;
 
@@ -70,21 +75,26 @@ internal partial class FlyoutWindow : Window
     private void OnHistoryClick(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not Button { DataContext: HistoryItem item } button) return;
-        if (button.Tag is "remove") { ((AppModel)DataContext).Remove(item); ShowHistory(true); return; }
+        if (button.Tag is "remove") { ((AppModel)DataContext).Remove(item); ShowTab(FlyoutTab.History); return; }
         HistoryClicked?.Invoke(item);
         Close();
     }
 
-    /// <summary>Đổi giữa tab tổng quan và tab lịch sử thông báo.</summary>
-    public void ShowHistory(bool isHistory)
+    public void ShowTab(FlyoutTab tab)
     {
         var model = (AppModel)DataContext;
-        // Cùng chiều cao với tab kia để bảng không nhảy khi đổi tab.
-        if (isHistory && OverviewPage.ActualHeight > 0) HistoryPage.Height = Math.Max(OverviewPage.ActualHeight, 300);
+        var isHistory = tab == FlyoutTab.History;
+        // Cùng chiều cao với tab tổng quan để bảng không nhảy khi đổi tab.
+        if (OverviewPage.ActualHeight > 0)
+        {
+            HistoryPage.Height = Math.Max(OverviewPage.ActualHeight, 300);
+            NetworkPage.MinHeight = OverviewPage.ActualHeight;
+        }
         HistoryPage.Visibility = isHistory ? Visibility.Visible : Visibility.Collapsed;
-        OverviewPage.Visibility = isHistory ? Visibility.Collapsed : Visibility.Visible;
+        NetworkPage.Visibility = tab == FlyoutTab.Network ? Visibility.Visible : Visibility.Collapsed;
+        OverviewPage.Visibility = tab == FlyoutTab.Overview ? Visibility.Visible : Visibility.Collapsed;
         ClearHistory.Visibility = isHistory && model.HasHistory ? Visibility.Visible : Visibility.Collapsed;
-        (isHistory ? HistoryTab : OverviewTab).IsChecked = true;
+        (tab switch { FlyoutTab.History => HistoryTab, FlyoutTab.Network => NetworkTab, _ => OverviewTab }).IsChecked = true;
         if (isHistory) model.MarkHistoryRead();
     }
 
