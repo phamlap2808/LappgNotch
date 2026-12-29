@@ -195,6 +195,8 @@ public partial class App : Application
             occupied = null;
             stripCreatedAt = Environment.TickCount64;
             strip.Clicked += TogglePanel;
+            // Chữ dài ra thì cửa sổ nở sang phải: dời ngay, không đợi nhịp sau, để không đè lên khay hệ thống.
+            strip.SizeChanged += (_, _) => Dispatcher.BeginInvoke(FollowTaskbar, DispatcherPriority.Loaded);
             strip.Show();
         }
         // Explorer vừa chạy lại thì thanh tác vụ còn trống: đợi nó vẽ xong nút, quá lâu thì cứ hiện.

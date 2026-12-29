@@ -30,7 +30,7 @@ internal sealed partial record Session
         _ => StartedAt is { } start ? Tr($"Đang chạy {Format.Elapsed(DateTime.Now - start)}", $"Running {Format.Elapsed(DateTime.Now - start)}") : Tr("Đang chạy", "Running"),
     };
     public bool HasTasks => TasksTotal > 0;
-    public string Progress => HasTasks ? $"{TasksDone}/{TasksTotal} task" : "";
+    public string Progress => HasTasks ? Tr($"{TasksDone}/{TasksTotal} task", $"{TasksDone}/{TasksTotal} tasks") : "";
     public double ProgressValue => HasTasks ? (double)TasksDone / TasksTotal : 0;
     /// <summary>Mỗi đoạn một task; quá nhiều task thì gộp để đoạn không quá vụn.</summary>
     public IEnumerable<Brush> Steps
