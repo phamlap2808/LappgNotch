@@ -1,0 +1,2 @@
+"NSLocationUsageDescription" = "macOS only shows Wi-Fi names to apps with Location access. LappgNotch does not read your location.";
+"NSLocationWhenInUseUsageDescription" = "macOS only shows Wi-Fi names to apps with Location access. LappgNotch does not read your location.";

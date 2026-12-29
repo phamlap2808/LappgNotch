@@ -31,14 +31,14 @@ public enum RemoteError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .permissionDenied: "SSH từ chối đăng nhập. App chỉ dùng khoá SSH hoặc ssh-agent, không hỏi mật khẩu."
-        case .unknownHostKey: "Chưa xác nhận được khoá của máy này. Hãy mở Terminal và chạy ssh tới máy đó một lần."
-        case .noAgent: "Không tìm thấy Claude Code hay Hermes Agent trên máy đó."
-        case .noRuntime: "Máy đó cần có python3 hoặc perl để gửi thông báo."
-        case .noForwarding: "Máy chủ SSH không cho chuyển tiếp socket (AllowStreamLocalForwarding)."
-        case .settingsChanged: "settings.json trên máy đó vừa bị thay đổi. Hãy thử lại."
-        case .timedOut: "Máy đó không phản hồi kịp."
-        case let .failed(text): text.isEmpty ? "SSH dừng đột ngột." : text
+        case .permissionDenied: tr("SSH từ chối đăng nhập. App chỉ dùng khoá SSH hoặc ssh-agent, không hỏi mật khẩu.", "SSH refused the login. The app only uses SSH keys or ssh-agent and never asks for a password.")
+        case .unknownHostKey: tr("Chưa xác nhận được khoá của máy này. Hãy mở Terminal và chạy ssh tới máy đó một lần.", "The host key could not be verified. Open Terminal and connect to that machine with ssh once.")
+        case .noAgent: tr("Không tìm thấy Claude Code hay Hermes Agent trên máy đó.", "Neither Claude Code nor Hermes Agent was found on that machine.")
+        case .noRuntime: tr("Máy đó cần có python3 hoặc perl để gửi thông báo.", "That machine needs python3 or perl to send notifications.")
+        case .noForwarding: tr("Máy chủ SSH không cho chuyển tiếp socket (AllowStreamLocalForwarding).", "The SSH server does not allow socket forwarding (AllowStreamLocalForwarding).")
+        case .settingsChanged: tr("settings.json trên máy đó vừa bị thay đổi. Hãy thử lại.", "settings.json on that machine has just changed. Try again.")
+        case .timedOut: tr("Máy đó không phản hồi kịp.", "That machine did not respond in time.")
+        case let .failed(text): text.isEmpty ? tr("SSH dừng đột ngột.", "SSH stopped unexpectedly.") : text
         }
     }
 
@@ -179,7 +179,7 @@ public struct RemoteInstaller: Sendable {
         fi
         echo LAPPG:ok=1
         """#)
-        guard Self.value("ok", in: output) != nil else { throw RemoteError.failed("Máy đó không chạy được lệnh sh.") }
+        guard Self.value("ok", in: output) != nil else { throw RemoteError.failed(tr("Máy đó không chạy được lệnh sh.", "That machine could not run sh.")) }
         var settings: String?
         if let start = output.range(of: "LAPPG:begin\n"), let end = output.range(of: "\nLAPPG:end", options: .backwards) {
             settings = start.upperBound <= end.lowerBound ? String(output[start.upperBound ..< end.lowerBound]) : ""
@@ -249,7 +249,7 @@ public struct RemoteInstaller: Sendable {
             """#
         }
         let hermesError = Self.value("hermeserror", in: try finish(script))
-        if let hermesError, !status.hasClaude { throw RemoteError.failed("Hermes báo lỗi: \(hermesError)") }
+        if let hermesError, !status.hasClaude { throw RemoteError.failed(tr("Hermes báo lỗi: \(hermesError)", "Hermes reported an error: \(hermesError)")) }
         return Installation(
             agents: (status.hasClaude ? [.claude] : []) + (status.hasHermes && hermesError == nil ? [.hermes] : []),
             hermesError: hermesError
@@ -285,7 +285,7 @@ public struct RemoteInstaller: Sendable {
     private func finish(_ script: String) throws -> String {
         let output = try shell.run(script + "echo LAPPG:done=1\n", timeout: 150) // hermes khởi động mất vài giây
         if Self.value("changed", in: output) != nil { throw RemoteError.settingsChanged }
-        guard Self.value("done", in: output) != nil else { throw RemoteError.failed("Cài đặt trên máy đó chưa xong.") }
+        guard Self.value("done", in: output) != nil else { throw RemoteError.failed(tr("Cài đặt trên máy đó chưa xong.", "Setup on that machine did not finish.")) }
         return output
     }
 
@@ -304,7 +304,7 @@ public struct RemoteInstaller: Sendable {
         echo "LAPPG:home=$HOME"
         """#)
         guard let home = Self.value("home", in: output), home.hasPrefix("/"), !home.contains(":") else {
-            throw RemoteError.failed("Không đọc được thư mục home trên máy đó.")
+            throw RemoteError.failed(tr("Không đọc được thư mục home trên máy đó.", "The home folder on that machine could not be read."))
         }
         return "\(home)/.lappgnotch/\(shell.host.id).sock"
     }

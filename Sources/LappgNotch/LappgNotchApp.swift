@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LappgNotch contributors
 
 import AppKit
+import LappgCore
 import SwiftUI
 
 @main
@@ -20,11 +21,11 @@ private struct MenuContent: View {
     let openSettings: () -> Void
 
     var body: some View {
-        Toggle("Mở bảng theo dõi", isOn: $model.isPinned)
-        Toggle("Luôn hiện ở notch", isOn: $model.alwaysShowCompact)
+        Toggle(tr("Mở bảng theo dõi", "Keep panel open"), isOn: $model.isPinned)
+        Toggle(tr("Luôn hiện ở notch", "Always show in the notch"), isOn: $model.alwaysShowCompact)
         Divider()
-        Button("Cài đặt…", action: openSettings).keyboardShortcut(",")
-        Button("Thoát LappgNotch") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button(tr("Cài đặt…", "Settings…"), action: openSettings).keyboardShortcut(",")
+        Button(tr("Thoát LappgNotch", "Quit LappgNotch")) { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }
 
@@ -61,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showSettings() {
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-            window.title = "Cài đặt LappgNotch"
+            window.title = tr("Cài đặt LappgNotch", "LappgNotch Settings")
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()

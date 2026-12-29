@@ -1,0 +1,2 @@
+"NSLocationUsageDescription" = "macOS chỉ cho xem tên Wi-Fi khi app có quyền Vị trí. LappgNotch không đọc vị trí của bạn.";
+"NSLocationWhenInUseUsageDescription" = "macOS chỉ cho xem tên Wi-Fi khi app có quyền Vị trí. LappgNotch không đọc vị trí của bạn.";

@@ -81,10 +81,10 @@ public struct VPNService: Equatable, Identifiable, Sendable {
     /// Trả về lỗi của hệ thống; nil khi yêu cầu đã được nhận. Kết quả thật xem ở `state` sau đó.
     public func set(on: Bool) -> String? {
         if isTailscale {
-            return Self.runTailscale([on ? "up" : "down"], seconds: 30) == nil ? "\(name) chưa trả lời, có thể đang cần bạn đăng nhập" : nil
+            return Self.runTailscale([on ? "up" : "down"], seconds: 30) == nil ? tr("\(name) chưa trả lời, có thể đang cần bạn đăng nhập", "\(name) did not respond. It may need you to sign in") : nil
         }
         guard let connection = SCNetworkConnectionCreateWithServiceID(nil, id as CFString, nil, nil) else {
-            return "Không thấy VPN \(name)"
+            return tr("Không thấy VPN \(name)", "VPN \(name) was not found")
         }
         // linger: VPN không phụ thuộc vào việc app này còn chạy hay không.
         let accepted = on ? SCNetworkConnectionStart(connection, nil, true) : SCNetworkConnectionStop(connection, true)
@@ -147,7 +147,7 @@ public enum WiFiControl {
         guard let interface = CWWiFiClient.shared().interface() else { return }
         let found = try interface.scanForNetworks(withName: name)
         guard let network = found.max(by: { $0.rssiValue < $1.rssiValue }) else {
-            throw NetworkProfileError.failed("Không còn thấy mạng \(name)")
+            throw NetworkProfileError.failed(tr("Không còn thấy mạng \(name)", "\(name) is no longer in range"))
         }
         try interface.associate(to: network, password: password)
     }

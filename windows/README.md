@@ -1,5 +1,7 @@
 # LappgNotch cho Windows 11 (bản thử)
 
+**Tiếng Việt** · [English](README.en.md)
+
 Thanh nhỏ cạnh khay hệ thống hiện CPU, GPU, RAM và tiến độ của Claude Code, Hermes. Bấm vào để mở bảng.
 
 <img src="../docs/images/windows.png" width="760" alt="Bảng Tổng quan, lịch sử thông báo và tab Mạng">
@@ -16,6 +18,8 @@ publish\LappgNotch.exe
 ```
 
 Đặt app ở chỗ cố định trước khi kết nối: hook của Claude gọi thẳng tệp `LappgNotch.exe`. Đổi chỗ thì mở lại app một lần để nó sửa hook.
+
+App theo ngôn ngữ hiển thị của Windows: máy tiếng Việt thì hiện tiếng Việt, còn lại hiện tiếng Anh. Muốn chọn riêng, bấm phải biểu tượng ở khay hệ thống rồi mở **Ngôn ngữ / Language**.
 
 ## Kết nối Claude Code và Hermes
 

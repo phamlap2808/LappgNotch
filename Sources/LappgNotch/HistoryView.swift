@@ -10,12 +10,12 @@ struct DashboardTabs: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            tab(.overview, "Tổng quan", "gauge.with.dots.needle.50percent")
-            tab(.history, "Thông báo", "bell.fill", badge: model.history.unreadCount)
-            tab(.network, "Mạng", "network")
+            tab(.overview, tr("Tổng quan", "Overview"), "gauge.with.dots.needle.50percent")
+            tab(.history, tr("Thông báo", "Notifications"), "bell.fill", badge: model.history.unreadCount)
+            tab(.network, tr("Mạng", "Network"), "network")
             Spacer()
             if model.tab == .history, !model.history.entries.isEmpty {
-                Button("Xoá hết") { model.clearHistory() }
+                Button(tr("Xoá hết", "Clear all")) { model.clearHistory() }
                     .buttonStyle(.plain).foregroundStyle(.secondary).padding(.trailing, 6)
             }
         }
@@ -33,7 +33,7 @@ struct DashboardTabs: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 5).frame(minWidth: 16, minHeight: 16)
                         .background(.red, in: .capsule)
-                        .accessibilityLabel("\(badge) chưa đọc")
+                        .accessibilityLabel(tr("\(badge) chưa đọc", "\(badge) unread"))
                 }
             }
             .foregroundStyle(isSelected ? .primary : .secondary)
@@ -61,9 +61,9 @@ struct HistoryView: View {
     private var empty: some View {
         VStack(spacing: 8) {
             Image(systemName: "bell.slash").font(.system(size: 24))
-            Text("Chưa có thông báo nào").font(.system(size: 13, weight: .semibold))
+            Text(tr("Chưa có thông báo nào", "No notifications yet")).font(.system(size: 13, weight: .semibold))
             if !model.replacesSystemNotifications {
-                Text("Bật “Thay thông báo của macOS” trong Cài đặt để thấy cả thông báo của app khác.")
+                Text(tr("Bật “Thay thông báo của macOS” trong Cài đặt để thấy cả thông báo của app khác.", "Turn on “Replace macOS notifications” in Settings to see other apps here too."))
                     .font(.system(size: 12)).multilineTextAlignment(.center)
             }
         }
@@ -121,7 +121,7 @@ private struct HistoryRow: View {
                     Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 24, height: 24).contentShape(.rect)
                 }
                 .buttonStyle(.plain).foregroundStyle(.secondary).padding(4)
-                .help("Xoá khỏi lịch sử").accessibilityLabel("Xoá khỏi lịch sử")
+                .help(tr("Xoá khỏi lịch sử", "Remove from history")).accessibilityLabel(tr("Xoá khỏi lịch sử", "Remove from history"))
             }
         }
         .onHover { isHovering = $0 }
@@ -145,7 +145,7 @@ private struct HistoryRow: View {
 
     private var title: String {
         switch entry.source {
-        case let .agent(alert): alert.title + (alert.turnDuration.map { " sau \(Format.duration($0))" } ?? "")
+        case let .agent(alert): alert.title + (alert.turnDuration.map { tr(" sau \(Format.duration($0))", " · \(Format.duration($0))") } ?? "")
         case let .app(notice): notice.title.isEmpty ? notice.app : notice.title
         }
     }

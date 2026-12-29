@@ -23,9 +23,9 @@ enum Format {
 
     static func duration(_ seconds: TimeInterval) -> String {
         let total = Int(seconds.rounded())
-        if total < 60 { return "\(total) giây" }
-        if total < 3600 { return "\(total / 60) phút \(total % 60) giây" }
-        return "\(total / 3600) giờ \(total % 3600 / 60) phút"
+        if total < 60 { return tr("\(total) giây", "\(total)s") }
+        if total < 3600 { return tr("\(total / 60) phút \(total % 60) giây", "\(total / 60)m \(total % 60)s") }
+        return tr("\(total / 3600) giờ \(total % 3600 / 60) phút", "\(total / 3600)h \(total % 3600 / 60)m")
     }
 
     /// Giờ của thông báo; khác ngày thì kèm ngày.
@@ -33,11 +33,13 @@ enum Format {
         let parts = calendar.dateComponents([.day, .month, .hour, .minute], from: date)
         let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
         if calendar.isDate(date, inSameDayAs: now) { return time }
-        return "\(parts.day ?? 0)/\(parts.month ?? 0) \(time)"
+        // Tháng viết chữ trong tiếng Anh, vì 3/4 dễ bị đọc nhầm.
+        let day = Date.FormatStyle(locale: Locale(identifier: "en_US"), calendar: calendar).month(.abbreviated).day()
+        return tr("\(parts.day ?? 0)/\(parts.month ?? 0) \(time)", "\(date.formatted(day)), \(time)")
     }
 
     static func minutes(_ minutes: Int) -> String {
-        minutes < 60 ? "\(minutes) phút" : "\(minutes / 60)g\(String(format: "%02d", minutes % 60))"
+        minutes < 60 ? tr("\(minutes) phút", "\(minutes)m") : tr("\(minutes / 60)g\(String(format: "%02d", minutes % 60))", "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m")
     }
 }
 
@@ -54,14 +56,14 @@ extension ClaudeSession.State {
 
     var label: String {
         switch self {
-        case .idle: "Sẵn sàng"
-        case .working: "Đang chạy"
-        case .waiting("approval"): "Chờ duyệt"
-        case .waiting("clarify"), .waiting("elicitation"), .waiting("sudo"), .waiting("secret"): "Chờ bạn"
-        case let .waiting(tool): tool.map { "Chờ duyệt \($0)" } ?? "Chờ bạn"
-        case .done(0): "Đã xong"
-        case let .done(count): "Còn \(count) tác vụ nền"
-        case .failed: "Lỗi"
+        case .idle: tr("Sẵn sàng", "Ready")
+        case .working: tr("Đang chạy", "Running")
+        case .waiting("approval"): tr("Chờ duyệt", "Needs approval")
+        case .waiting("clarify"), .waiting("elicitation"), .waiting("sudo"), .waiting("secret"): tr("Chờ bạn", "Waiting for you")
+        case let .waiting(tool): tool.map { tr("Chờ duyệt \($0)", "Approve \($0)") } ?? tr("Chờ bạn", "Waiting for you")
+        case .done(0): tr("Đã xong", "Done")
+        case let .done(count): tr("Còn \(count) tác vụ nền", "\(count) in background")
+        case .failed: tr("Lỗi", "Error")
         }
     }
 }
@@ -104,11 +106,11 @@ extension HUDEvent {
 
     var label: String {
         switch self {
-        case let .volume(_, isMuted): isMuted ? "Tắt tiếng" : "Âm lượng"
-        case .brightness: "Độ sáng"
-        case .pluggedIn: "Đã cắm điện"
-        case .unplugged: "Đang dùng pin"
-        case .lowBattery: "Pin yếu"
+        case let .volume(_, isMuted): isMuted ? tr("Tắt tiếng", "Muted") : tr("Âm lượng", "Volume")
+        case .brightness: tr("Độ sáng", "Brightness")
+        case .pluggedIn: tr("Đã cắm điện", "Plugged in")
+        case .unplugged: tr("Đang dùng pin", "On battery")
+        case .lowBattery: tr("Pin yếu", "Low battery")
         case let .network(event): event.label
         }
     }

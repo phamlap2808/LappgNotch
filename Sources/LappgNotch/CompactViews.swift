@@ -84,7 +84,7 @@ struct CompactTrailingView: View {
     private func batteryGlyph(_ battery: BatteryStatus) -> some View {
         BatteryGlyph(battery: battery)
             .accessibilityElement()
-            .accessibilityLabel("Pin \(Format.percent(battery.fraction))")
+            .accessibilityLabel(tr("Pin \(Format.percent(battery.fraction))", "Battery \(Format.percent(battery.fraction))"))
     }
 
     private var activeCount: Int {

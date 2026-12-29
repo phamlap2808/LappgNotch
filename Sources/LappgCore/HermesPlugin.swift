@@ -11,7 +11,7 @@ enum HermesPlugin {
     static let manifest = """
     name: lappgnotch
     version: "1.1.0"
-    description: "Báo trạng thái phiên Hermes lên notch, qua socket nội bộ của app LappgNotch."
+    description: "Shows Hermes session status in the notch, over the local socket of the LappgNotch app."
     author: "LappgNotch contributors (GPL-3.0-or-later)"
     provides_hooks:
       - pre_llm_call

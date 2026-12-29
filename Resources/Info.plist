@@ -8,7 +8,12 @@
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>0.1.0</string>
 	<key>CFBundleVersion</key><string>1</string>
-	<key>CFBundleDevelopmentRegion</key><string>vi</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>vi</string>
+	</array>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
 	<!-- Trang đăng nhập của Wi-Fi công cộng chỉ lộ ra qua HTTP. -->
@@ -20,8 +25,8 @@
 			<dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
 		</dict>
 	</dict>
-	<key>NSLocationUsageDescription</key><string>macOS chỉ cho xem tên Wi-Fi khi app có quyền Vị trí. LappgNotch không đọc vị trí của bạn.</string>
-	<key>NSLocationWhenInUseUsageDescription</key><string>macOS chỉ cho xem tên Wi-Fi khi app có quyền Vị trí. LappgNotch không đọc vị trí của bạn.</string>
+	<key>NSLocationUsageDescription</key><string>macOS only shows Wi-Fi names to apps with Location access. LappgNotch does not read your location.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>macOS only shows Wi-Fi names to apps with Location access. LappgNotch does not read your location.</string>
 	<key>NSHumanReadableCopyright</key><string>© 2026 LappgNotch contributors. GPL-3.0-or-later.</string>
 </dict>
 </plist>

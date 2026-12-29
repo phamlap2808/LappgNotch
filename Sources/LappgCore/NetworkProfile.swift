@@ -29,12 +29,12 @@ public struct NetworkSettings: Codable, Equatable, Sendable {
     /// Lỗi đầu tiên tìm thấy; nil khi mọi địa chỉ đều hợp lệ.
     public var problem: String? {
         if let manual {
-            if !Self.isIPv4(manual.address) { return "Địa chỉ IP không hợp lệ" }
-            if !Self.isMask(manual.mask) { return "Subnet mask không hợp lệ" }
-            if !Self.isIPv4(manual.router) { return "Router không hợp lệ" }
-            if dns.isEmpty { return "Tự nhập IP thì phải nhập cả DNS" }
+            if !Self.isIPv4(manual.address) { return tr("Địa chỉ IP không hợp lệ", "Invalid IP address") }
+            if !Self.isMask(manual.mask) { return tr("Subnet mask không hợp lệ", "Invalid subnet mask") }
+            if !Self.isIPv4(manual.router) { return tr("Router không hợp lệ", "Invalid router") }
+            if dns.isEmpty { return tr("Tự nhập IP thì phải nhập cả DNS", "A manual IP also needs a DNS server") }
         }
-        return dns.first { !Self.isIPv4($0) && !Self.isIPv6($0) }.map { "DNS không hợp lệ: \($0)" }
+        return dns.first { !Self.isIPv4($0) && !Self.isIPv6($0) }.map { tr("DNS không hợp lệ: \($0)", "Invalid DNS server: \($0)") }
     }
 
     static func isIPv4(_ text: String) -> Bool { var address = in_addr(); return inet_pton(AF_INET, text, &address) == 1 }
@@ -87,11 +87,11 @@ public enum NetworkProfileError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case let .noService(name): "Không thấy dịch vụ mạng \(name)"
-        case let .unsupported(name): "\(name) đang dùng kiểu cấu hình riêng nên app không đổi, để khỏi làm mất nó"
+        case let .noService(name): tr("Không thấy dịch vụ mạng \(name)", "Network service \(name) was not found")
+        case let .unsupported(name): tr("\(name) đang dùng kiểu cấu hình riêng nên app không đổi, để khỏi làm mất nó", "\(name) uses a special configuration, so the app left it alone")
         case let .invalid(reason): reason
         case let .failed(reason): reason
-        case .rolledBack: "Cấu hình mới làm mất mạng nên app đã trả lại cấu hình cũ"
+        case .rolledBack: tr("Cấu hình mới làm mất mạng nên app đã trả lại cấu hình cũ", "The new settings broke the connection, so the app restored the old ones")
         }
     }
 }

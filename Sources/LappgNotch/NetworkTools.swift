@@ -54,9 +54,9 @@ final class NetworkTools {
         Task { [switcher] in
             let result = await Task.detached { Result { try switcher.restoreInterrupted() } }.value
             switch result {
-            case .success(true): message = "Lần đổi hồ sơ trước chưa xong nên app đã trả lại cấu hình cũ"
+            case .success(true): message = tr("Lần đổi hồ sơ trước chưa xong nên app đã trả lại cấu hình cũ", "The last profile change did not finish, so the app restored the old settings")
             case .success(false): break
-            case let .failure(error): message = "Chưa trả lại được cấu hình mạng cũ: \(error.localizedDescription)"
+            case let .failure(error): message = tr("Chưa trả lại được cấu hình mạng cũ: \(error.localizedDescription)", "The old network settings could not be restored: \(error.localizedDescription)")
             }
         }
         refresh()
@@ -87,7 +87,7 @@ final class NetworkTools {
                 try? await Task.sleep(for: .milliseconds(700))
             }
             if message == nil, vpn.state != .off, vpns.first(where: { $0.id == vpn.id })?.state == .on {
-                message = "\(vpn.name) tự nối lại. Hãy tắt chế độ nối theo nhu cầu của nó trong Cài đặt hệ thống."
+                message = tr("\(vpn.name) tự nối lại. Hãy tắt chế độ nối theo nhu cầu của nó trong Cài đặt hệ thống.", "\(vpn.name) reconnected by itself. Turn off its connect-on-demand option in System Settings.")
             }
         }
     }
@@ -98,7 +98,7 @@ final class NetworkTools {
         message = nil
         Task {
             let result = await Task.detached { Result { try WiFiControl.setPower(on) } }.value
-            if case let .failure(error) = result { message = "Không đổi được Wi-Fi: \(error.localizedDescription)" }
+            if case let .failure(error) = result { message = tr("Không đổi được Wi-Fi: \(error.localizedDescription)", "Wi-Fi could not be changed: \(error.localizedDescription)") }
             if !on { wifiNetworks = [] }
             refresh()
         }
@@ -114,7 +114,7 @@ final class NetworkTools {
             guard !needsLocation else { return }
             switch await Task.detached(operation: { Result { try WiFiControl.scan() } }).value {
             case let .success(found): wifiNetworks = found
-            case let .failure(error): message = "Không quét được Wi-Fi: \(error.localizedDescription)"
+            case let .failure(error): message = tr("Không quét được Wi-Fi: \(error.localizedDescription)", "Wi-Fi scan failed: \(error.localizedDescription)")
             }
             refresh()
         }
@@ -138,7 +138,7 @@ final class NetworkTools {
                 guard let typed = askPassword(for: network.name) else { return }
                 result = await Task.detached { Result { try WiFiControl.join(network.name, password: typed) } }.value
             }
-            if case let .failure(error) = result { message = "Không nối được \(network.name): \(error.localizedDescription)" }
+            if case let .failure(error) = result { message = tr("Không nối được \(network.name): \(error.localizedDescription)", "Could not join \(network.name): \(error.localizedDescription)") }
             refresh()
         }
     }
@@ -146,10 +146,10 @@ final class NetworkTools {
     /// Mật khẩu chỉ đi thẳng tới macOS, app không giữ lại.
     private func askPassword(for name: String) -> String? {
         let alert = NSAlert()
-        alert.messageText = "Mật khẩu Wi-Fi “\(name)”"
-        alert.informativeText = "LappgNotch đưa mật khẩu cho macOS để nối mạng và không lưu lại."
-        alert.addButton(withTitle: "Nối")
-        alert.addButton(withTitle: "Huỷ")
+        alert.messageText = tr("Mật khẩu Wi-Fi “\(name)”", "Password for “\(name)”")
+        alert.informativeText = tr("LappgNotch đưa mật khẩu cho macOS để nối mạng và không lưu lại.", "LappgNotch passes the password to macOS to join the network and does not store it.")
+        alert.addButton(withTitle: tr("Nối", "Join"))
+        alert.addButton(withTitle: tr("Huỷ", "Cancel"))
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         alert.accessoryView = field
         alert.window.initialFirstResponder = field

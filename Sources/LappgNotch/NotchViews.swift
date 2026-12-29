@@ -137,9 +137,9 @@ private struct StatusStrip: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("Xem chi tiết mạng")
+        .help(tr("Xem chi tiết mạng", "Show network details"))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Mạng: \(model.network.link?.kind.label ?? "không có"), \(model.network.summary)")
+        .accessibilityLabel(tr("Mạng: \(model.network.link?.kind.label ?? "không có"), \(model.network.summary)", "Network: \(model.network.link?.kind.label ?? "none"), \(model.network.summary)"))
     }
 
     private func rate(_ symbol: String, _ value: Double?) -> some View {
@@ -151,10 +151,10 @@ private struct StatusStrip: View {
 
     private var focus: some View {
         let (symbol, name, help): (String, String?, String) = switch model.focus {
-        case .off: ("moon", nil, "Focus đang tắt")
+        case .off: ("moon", nil, tr("Focus đang tắt", "Focus is off"))
         case let .on(name, symbol): (symbol ?? "moon.fill", name, "Focus: \(name)")
-        case .needsPermission: ("moon.zzz", "?", "Focus: cần cấp quyền trong Cài đặt")
-        case .unavailable: ("moon.zzz", "?", "Không đọc được Focus")
+        case .needsPermission: ("moon.zzz", "?", tr("Focus: cần cấp quyền trong Cài đặt", "Focus: needs permission, see Settings"))
+        case .unavailable: ("moon.zzz", "?", tr("Không đọc được Focus", "Focus could not be read"))
         }
         let isOn = if case .on = model.focus { true } else { false }
         return HStack(spacing: 3) {
@@ -173,15 +173,15 @@ private struct StatusStrip: View {
                 .fixedSize()
                 .help(batteryDetail(battery))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Pin \(Format.percent(battery.fraction)), \(batteryDetail(battery))")
+                .accessibilityLabel(tr("Pin \(Format.percent(battery.fraction)), \(batteryDetail(battery))", "Battery \(Format.percent(battery.fraction)), \(batteryDetail(battery))"))
         }
     }
 
     private func batteryDetail(_ battery: BatteryStatus) -> String {
         let time = battery.minutesRemaining.map(Format.minutes)
-        if battery.isCharging { return time.map { "đầy sau \($0)" } ?? "đang sạc" }
-        if battery.isPluggedIn { return "đang cắm điện" }
-        return time.map { "còn \($0)" } ?? "đang dùng pin"
+        if battery.isCharging { return time.map { tr("đầy sau \($0)", "full in \($0)") } ?? tr("đang sạc", "charging") }
+        if battery.isPluggedIn { return tr("đang cắm điện", "plugged in") }
+        return time.map { tr("còn \($0)", "\($0) left") } ?? tr("đang dùng pin", "on battery")
     }
 }
 
@@ -193,10 +193,10 @@ private struct ClaudeSection: View {
 
     private var idleText: String {
         switch (model.isHookInstalled, model.isHermesConnected) {
-        case (true, true): "Claude và Hermes đang rảnh"
-        case (true, false): "Claude đang rảnh"
-        case (false, true): "Hermes đang rảnh"
-        case (false, false): "Chưa kết nối Claude Code hay Hermes. Mở Cài đặt từ thanh menu."
+        case (true, true): tr("Claude và Hermes đang rảnh", "Claude and Hermes are idle")
+        case (true, false): tr("Claude đang rảnh", "Claude is idle")
+        case (false, true): tr("Hermes đang rảnh", "Hermes is idle")
+        case (false, false): tr("Chưa kết nối Claude Code hay Hermes. Mở Cài đặt từ thanh menu.", "Claude Code and Hermes are not connected. Open Settings from the menu bar.")
         }
     }
 
@@ -208,7 +208,7 @@ private struct ClaudeSection: View {
                     OpenSessionButton(session: session, model: model) { SessionRow(session: session) }
                 }
                 if model.sessions.count > limit {
-                    Text("và \(model.sessions.count - limit) phiên khác")
+                    Text(tr("và \(model.sessions.count - limit) phiên khác", "and \(model.sessions.count - limit) more"))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }
@@ -241,7 +241,7 @@ private struct OpenSessionButton<Content: View>: View {
                 .buttonStyle(.plain)
                 .brightness(isHovering ? 0.08 : 0)
                 .onHover { isHovering = $0 }
-                .help(session.origin?.conversationURL == nil ? "Mở app đang chạy phiên này" : "Mở cuộc trò chuyện")
+                .help(session.origin?.conversationURL == nil ? tr("Mở app đang chạy phiên này", "Open the app running this session") : tr("Mở cuộc trò chuyện", "Open the conversation"))
         }
     }
 }
@@ -385,7 +385,7 @@ private struct AlertView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help(alert.origin == nil ? "Đóng thông báo" : "Mở cuộc trò chuyện")
+        .help(alert.origin == nil ? tr("Đóng thông báo", "Dismiss") : tr("Mở cuộc trò chuyện", "Open the conversation"))
         .closable(dismiss)
     }
 }
@@ -424,7 +424,7 @@ private struct NoticeView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("Mở \(notice.app)")
+        .help(tr("Mở \(notice.app)", "Open \(notice.app)"))
         .closable(dismiss)
     }
 }
@@ -445,8 +445,8 @@ private struct Closable: ViewModifier {
                 }
                 .buttonStyle(.plain)
                 .offset(x: 6, y: -6)
-                .help("Đóng thông báo")
-                .accessibilityLabel("Đóng thông báo")
+                .help(tr("Đóng thông báo", "Dismiss"))
+                .accessibilityLabel(tr("Đóng thông báo", "Dismiss"))
             }
         }
         .onHover { isHovering = $0 }

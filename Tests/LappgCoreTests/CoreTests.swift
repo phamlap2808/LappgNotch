@@ -42,7 +42,7 @@ private func event(_ name: String, session: String = "s1", _ extra: [String: Any
         _ = store.handle(try event("TaskCreated", ["task_id": "1", "task_subject": "A"]))
         _ = store.handle(try event("TaskCreated", ["task_id": "2", "task_subject": "B"]))
         let alert = store.handle(try event("TaskCompleted", ["task_id": "1", "task_subject": "A"]))
-        #expect(alert?.title == "Xong task 1/2")
+        #expect(alert?.title == tr("Xong task 1/2", "Task 1/2 done"))
         #expect(store.handle(try event("TaskCompleted", ["task_id": "1"])) == nil)
         _ = store.handle(try event("UserPromptSubmit"))
         #expect(store.sessions.first?.tasks.count == 2)
@@ -298,14 +298,14 @@ private func event(_ name: String, session: String = "s1", _ extra: [String: Any
         _ = store.handle(prompt)
         #expect(store.sessions.first?.agent == .hermes)
         let ask = store.handle(try event("PermissionRequest", ["tool_name": "approval", "message": "rm x"]))
-        #expect(ask?.title == "Hermes cần cấp quyền")
+        #expect(ask?.title == tr("Hermes cần cấp quyền", "Hermes needs permission"))
         #expect(ask?.message == "rm x")
         _ = store.handle(try event("PostToolUse", ["tool_name": "read_file"]))
         #expect(store.sessions.first?.isWaiting == true)
         _ = store.handle(try event("PostToolUse", ["tool_name": "approval"]))
         #expect(store.sessions.first?.state == .working)
         let done = store.handle(try event("Stop"))
-        #expect(done?.title == "Hermes đã xong")
+        #expect(done?.title == tr("Hermes đã xong", "Hermes finished"))
         #expect(done?.origin == .hermesDesktop(sessionID: "a"))
     }
 
@@ -318,7 +318,7 @@ private func event(_ name: String, session: String = "s1", _ extra: [String: Any
         var store = ClaudeSessionStore()
         #expect(store.handle(try list([false, false])) == nil)
         let alert = store.handle(try list([true, false]))
-        #expect(alert?.title == "Xong task 1/2")
+        #expect(alert?.title == tr("Xong task 1/2", "Task 1/2 done"))
         #expect(alert?.message == "T0")
         #expect(store.handle(try list([true, false])) == nil)
     }
@@ -838,7 +838,7 @@ private final class FakeConfigurator: NetworkConfigurator, @unchecked Sendable {
         try FileManager.default.createSymbolicLink(at: folder.appending(path: "60-link"), withDestinationURL: folder.appending(path: "10-log"))
         var status = NetworkStatus(link: NetworkLink(interface: "en0", kind: .wifi))
         status.connectivity = .full
-        #expect(scripts.run(.vpnUp("Công ty"), status: status) == ["20-fail: mã 3", "50-slow: quá 1 giây"])
+        #expect(scripts.run(.vpnUp("Công ty"), status: status) == [tr("20-fail: mã 3", "20-fail: code 3"), tr("50-slow: quá 1 giây", "50-slow: over 1s")])
         #expect(try String(contentsOf: folder.appending(path: "out.txt"), encoding: .utf8) == "en0 vpn-up Công ty FULL\n")
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "hacked").path))
     }

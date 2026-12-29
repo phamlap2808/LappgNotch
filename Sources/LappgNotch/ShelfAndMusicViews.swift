@@ -33,9 +33,9 @@ struct MusicCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             HStack(spacing: 0) {
-                button("Bài trước", "backward.fill", .previous)
-                button(track.isPlaying ? "Tạm dừng" : "Phát", track.isPlaying ? "pause.fill" : "play.fill", .togglePlay)
-                button("Bài sau", "forward.fill", .next)
+                button(tr("Bài trước", "Previous track"), "backward.fill", .previous)
+                button(track.isPlaying ? tr("Tạm dừng", "Pause") : tr("Phát", "Play"), track.isPlaying ? "pause.fill" : "play.fill", .togglePlay)
+                button(tr("Bài sau", "Next track"), "forward.fill", .next)
             }
         }
         .padding(.horizontal, 10)
@@ -65,7 +65,7 @@ struct ShelfView: View {
     var body: some View {
         HStack(spacing: 8) {
             if model.shelf.items.isEmpty {
-                Label("Thả tệp vào đây", systemImage: "tray.and.arrow.down")
+                Label(tr("Thả tệp vào đây", "Drop files here"), systemImage: "tray.and.arrow.down")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
@@ -79,10 +79,10 @@ struct ShelfView: View {
                 }
                 .scrollIndicators(.never)
                 VStack(spacing: 0) {
-                    action("Gửi qua AirDrop", "square.and.arrow.up") {
+                    action(tr("Gửi qua AirDrop", "Send with AirDrop"), "square.and.arrow.up") {
                         NSSharingService(named: .sendViaAirDrop)?.perform(withItems: urls)
                     }
-                    action("Dọn khay (không xoá tệp)", "xmark") { model.clearShelf() }
+                    action(tr("Dọn khay (không xoá tệp)", "Empty shelf (files are kept)"), "xmark") { model.clearShelf() }
                 }
             }
         }
@@ -135,9 +135,9 @@ private struct ShelfItemView: View {
         .onDrag { NSItemProvider(object: item.url as NSURL) }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(item.url) }
         .contextMenu {
-            Button("Mở") { NSWorkspace.shared.open(item.url) }
-            Button("Hiện trong Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-            Button("Bỏ khỏi khay", action: remove)
+            Button(tr("Mở", "Open")) { NSWorkspace.shared.open(item.url) }
+            Button(tr("Hiện trong Finder", "Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+            Button(tr("Bỏ khỏi khay", "Remove from shelf"), action: remove)
         }
         .help(item.url.lastPathComponent)
         .accessibilityElement(children: .combine)

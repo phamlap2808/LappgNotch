@@ -150,13 +150,13 @@ public struct ClaudeSessionStore: Sendable {
             let tool = event.toolName
             session.state = .waiting(tool: tool)
             return switch tool {
-            case "AskUserQuestion", "clarify", "elicitation": alert(.needsInput, "\(name) có câu hỏi", "Mở phiên để trả lời")
-            case "ExitPlanMode": alert(.needsInput, "Kế hoạch chờ duyệt", "Mở phiên để xem kế hoạch")
+            case "AskUserQuestion", "clarify", "elicitation": alert(.needsInput, tr("\(name) có câu hỏi", "\(name) has a question"), tr("Mở phiên để trả lời", "Open the session to answer"))
+            case "ExitPlanMode": alert(.needsInput, tr("Kế hoạch chờ duyệt", "Plan ready for review"), tr("Mở phiên để xem kế hoạch", "Open the session to see the plan"))
             // Hermes gửi loại yêu cầu thay cho tên công cụ, kèm lệnh cần duyệt (đã che bí mật).
-            case "approval": alert(.needsInput, "\(name) cần cấp quyền", event.message.map(Self.summary) ?? "")
+            case "approval": alert(.needsInput, tr("\(name) cần cấp quyền", "\(name) needs permission"), event.message.map(Self.summary) ?? "")
             case "sudo", "secret", "vault.unlock_prompt", "vault.code", "vault.save_login":
-                alert(.needsInput, "\(name) cần bạn nhập thông tin", "Mở phiên để trả lời")
-            default: alert(.needsInput, "\(name) cần cấp quyền", "Công cụ: \(tool ?? "không rõ")")
+                alert(.needsInput, tr("\(name) cần bạn nhập thông tin", "\(name) needs your input"), tr("Mở phiên để trả lời", "Open the session to answer"))
+            default: alert(.needsInput, tr("\(name) cần cấp quyền", "\(name) needs permission"), tr("Công cụ: \(tool ?? "không rõ")", "Tool: \(tool ?? "unknown")"))
             }
 
         case "Notification":
@@ -174,7 +174,7 @@ public struct ClaudeSessionStore: Sendable {
             let wasDone = session.tasks[id]?.isDone ?? false
             session.tasks[id] = .init(subject: subject, isDone: true)
             guard !wasDone else { return nil }
-            return alert(.taskCompleted, "Xong task \(session.completedTaskCount)/\(session.tasks.count)", Self.summary(subject))
+            return alert(.taskCompleted, tr("Xong task \(session.completedTaskCount)/\(session.tasks.count)", "Task \(session.completedTaskCount)/\(session.tasks.count) done"), Self.summary(subject))
 
         case "TaskList":
             let previous = session.tasks
@@ -182,7 +182,7 @@ public struct ClaudeSessionStore: Sendable {
             // Nhiều task xong cùng lúc chỉ cần một thông báo.
             guard let finished = event.tasks?.last(where: { $0.done && previous[$0.id]?.isDone == false }) else { return nil }
             return alert(
-                .taskCompleted, "Xong task \(session.completedTaskCount)/\(session.tasks.count)", Self.summary(finished.subject)
+                .taskCompleted, tr("Xong task \(session.completedTaskCount)/\(session.tasks.count)", "Task \(session.completedTaskCount)/\(session.tasks.count) done"), Self.summary(finished.subject)
             )
 
         case "Stop":
@@ -192,7 +192,7 @@ public struct ClaudeSessionStore: Sendable {
             session.state = .done(backgroundTasks: running)
             session.turnStartedAt = nil
             session.detail = event.lastAssistantMessage.map(Self.summary) ?? session.detail
-            let title = running > 0 ? "Xong lượt, còn \(running) tác vụ nền" : "\(name) đã xong"
+            let title = running > 0 ? tr("Xong lượt, còn \(running) tác vụ nền", "Turn done, \(running) still in background") : tr("\(name) đã xong", "\(name) finished")
             return alert(.done, title, session.detail ?? "", duration: duration)
 
         case "StopFailure":
@@ -200,12 +200,12 @@ public struct ClaudeSessionStore: Sendable {
             session.turnStartedAt = nil
             let reason = Self.failureText(event.error)
             session.detail = reason
-            return alert(.failed, "\(name) dừng vì lỗi", reason)
+            return alert(.failed, tr("\(name) dừng vì lỗi", "\(name) stopped with an error"), reason)
 
         case "Interrupt":
             session.state = .idle
             session.turnStartedAt = nil
-            session.detail = "Đã ngắt"
+            session.detail = tr("Đã ngắt", "Interrupted")
             return nil
 
         default: // SessionStart và sự kiện chưa biết: chỉ ghi nhận phiên.
@@ -224,14 +224,14 @@ public struct ClaudeSessionStore: Sendable {
             // PermissionRequest đã báo trước đó thì không báo lại.
             guard !session.isWaiting else { return nil }
             session.state = .waiting(tool: nil)
-            return alert(.needsInput, "\(session.agent.name) đang chờ bạn", message, nil)
+            return alert(.needsInput, tr("\(session.agent.name) đang chờ bạn", "\(session.agent.name) is waiting for you"), message, nil)
         case "elicitation_complete", "elicitation_response":
             if session.isWaiting { session.state = .working }
             return nil
         case "idle_prompt", "auth_success":
             return nil // Stop đã báo xong; nhắc lại chỉ gây nhiễu.
         case "agent_completed":
-            return alert(.done, "Agent đã xong", message, nil)
+            return alert(.done, tr("Agent đã xong", "Agent finished"), message, nil)
         default:
             return message.isEmpty ? nil : alert(.info, "Claude Code", message, nil)
         }
@@ -250,17 +250,17 @@ public struct ClaudeSessionStore: Sendable {
 
     private static func failureText(_ error: String?) -> String {
         switch error {
-        case "rate_limit", "upstream_rate_limit": "Đã chạm giới hạn sử dụng"
-        case "authentication_failed", "oauth_org_not_allowed", "auth", "auth_permanent": "Lỗi đăng nhập"
-        case "billing_error", "billing", "account_on_hold": "Lỗi thanh toán hoặc tài khoản"
-        case "server_error", "overloaded": "Máy chủ gặp lỗi"
-        case "max_output_tokens": "Vượt giới hạn độ dài trả lời"
-        case "timeout": "Máy chủ không phản hồi"
-        case "context_overflow", "payload_too_large": "Ngữ cảnh quá dài"
-        case "model_not_found": "Không tìm thấy model"
-        case "unknown": "Không rõ nguyên nhân"
-        case let other?: "Lỗi: \(other)"
-        case nil: "Không rõ nguyên nhân"
+        case "rate_limit", "upstream_rate_limit": tr("Đã chạm giới hạn sử dụng", "Usage limit reached")
+        case "authentication_failed", "oauth_org_not_allowed", "auth", "auth_permanent": tr("Lỗi đăng nhập", "Sign-in failed")
+        case "billing_error", "billing", "account_on_hold": tr("Lỗi thanh toán hoặc tài khoản", "Billing or account problem")
+        case "server_error", "overloaded": tr("Máy chủ gặp lỗi", "Server error")
+        case "max_output_tokens": tr("Vượt giới hạn độ dài trả lời", "Reply hit the length limit")
+        case "timeout": tr("Máy chủ không phản hồi", "The server did not respond")
+        case "context_overflow", "payload_too_large": tr("Ngữ cảnh quá dài", "Context is too long")
+        case "model_not_found": tr("Không tìm thấy model", "Model not found")
+        case "unknown": tr("Không rõ nguyên nhân", "Unknown cause")
+        case let other?: tr("Lỗi: \(other)", "Error: \(other)")
+        case nil: tr("Không rõ nguyên nhân", "Unknown cause")
         }
     }
 }

@@ -71,9 +71,9 @@ public struct NetworkScripts: Sendable {
             if finished.wait(timeout: .now() + timeout) == .timedOut {
                 process.terminate()
                 if finished.wait(timeout: .now() + 2) == .timedOut { kill(process.processIdentifier, SIGKILL) }
-                return "\(file.lastPathComponent): quá \(Int(timeout)) giây"
+                return tr("\(file.lastPathComponent): quá \(Int(timeout)) giây", "\(file.lastPathComponent): over \(Int(timeout))s")
             }
-            return process.terminationStatus == 0 ? nil : "\(file.lastPathComponent): mã \(process.terminationStatus)"
+            return process.terminationStatus == 0 ? nil : tr("\(file.lastPathComponent): mã \(process.terminationStatus)", "\(file.lastPathComponent): code \(process.terminationStatus)")
         }
     }
 }

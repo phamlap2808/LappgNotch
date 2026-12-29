@@ -11,8 +11,8 @@ public struct HermesInstaller: Sendable {
         case commandFailed(String)
         public var errorDescription: String? {
             switch self {
-            case .commandNotFound: "Không tìm thấy lệnh hermes trên máy."
-            case let .commandFailed(output): "Hermes báo lỗi: \(output)"
+            case .commandNotFound: tr("Không tìm thấy lệnh hermes trên máy.", "The hermes command was not found on this Mac.")
+            case let .commandFailed(output): tr("Hermes báo lỗi: \(output)", "Hermes reported an error: \(output)")
             }
         }
     }
@@ -121,7 +121,7 @@ public struct HermesInstaller: Sendable {
         timeout.cancel()
         guard process.terminationStatus == 0 else {
             let tail = text.split(whereSeparator: \.isNewline).suffix(3).joined(separator: " ")
-            throw InstallError.commandFailed(tail.isEmpty ? "mã \(process.terminationStatus)" : tail)
+            throw InstallError.commandFailed(tail.isEmpty ? tr("mã \(process.terminationStatus)", "code \(process.terminationStatus)") : tail)
         }
     }
 }

@@ -47,7 +47,7 @@ public struct FocusReader: Sendable {
 
         let configurations = modes.flatMap(firstEntry)?["modeConfigurations"] as? [String: Any]
         let mode = (configurations?[identifier] as? [String: Any])?["mode"] as? [String: Any]
-        return .on(name: mode?["name"] as? String ?? "Đang bật", symbol: mode?["symbolImageName"] as? String)
+        return .on(name: mode?["name"] as? String ?? tr("Đang bật", "On"), symbol: mode?["symbolImageName"] as? String)
     }
 
     private static func firstEntry(_ data: Data) -> [String: Any]? {

@@ -14,8 +14,8 @@ struct NetworkView: View {
         VStack(spacing: 16) {
             header
             HStack(spacing: 22) {
-                RateColumn(title: "TẢI XUỐNG", color: .download, value: model.snapshot.network?.downBytesPerSecond, history: model.downHistory)
-                RateColumn(title: "TẢI LÊN", color: .upload, value: model.snapshot.network?.upBytesPerSecond, history: model.upHistory)
+                RateColumn(title: tr("TẢI XUỐNG", "DOWNLOAD"), color: .download, value: model.snapshot.network?.downBytesPerSecond, history: model.downHistory)
+                RateColumn(title: tr("TẢI LÊN", "UPLOAD"), color: .upload, value: model.snapshot.network?.upBytesPerSecond, history: model.upHistory)
             }
             .padding(.horizontal, 6)
             NetworkControls(model: model)
@@ -44,20 +44,20 @@ struct NetworkView: View {
                 .frame(width: 38, height: 38).background(status.color.opacity(0.2), in: .circle)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
-                    Text(status.link?.kind.label ?? "Không có mạng").font(.system(size: 15, weight: .semibold))
+                    Text(status.link?.kind.label ?? tr("Không có mạng", "No network")).font(.system(size: 15, weight: .semibold))
                     ForEach(status.vpns, id: \.interface) { vpn in
                         badge("lock.fill", vpn.name, .teal)
-                            .help(vpn.carriesAllTraffic ? "Mọi lưu lượng đi qua VPN này" : "Chỉ một phần lưu lượng đi qua VPN này")
+                            .help(vpn.carriesAllTraffic ? tr("Mọi lưu lượng đi qua VPN này", "All traffic goes through this VPN") : tr("Chỉ một phần lưu lượng đi qua VPN này", "Only some traffic goes through this VPN"))
                     }
-                    if status.isExpensive { badge("personalhotspot", "Tính dung lượng", .orange) }
-                    if status.isConstrained { badge("tortoise.fill", "Dữ liệu thấp", .orange) }
+                    if status.isExpensive { badge("personalhotspot", tr("Tính dung lượng", "Metered"), .orange) }
+                    if status.isConstrained { badge("tortoise.fill", tr("Dữ liệu thấp", "Low data"), .orange) }
                 }
                 Text(status.summary).font(.system(size: 12)).foregroundStyle(.primary.opacity(0.75))
             }
             .lineLimit(1)
             Spacer(minLength: 8)
             if status.connectivity == .portal {
-                Button("Đăng nhập") { model.openLoginPage() }
+                Button(tr("Đăng nhập", "Sign in")) { model.openLoginPage() }
                     .buttonStyle(.plain).font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 12).frame(height: 28)
                     .background(status.color.opacity(0.35), in: .capsule)
@@ -77,10 +77,10 @@ struct NetworkView: View {
     private var details: [(label: String, value: String)] {
         guard let link = status.link else { return [] }
         let rows: [(String, String?)] = [
-            ("Địa chỉ IP", link.address.map { "\($0) (\(link.interface))" }),
+            (tr("Địa chỉ IP", "IP address"), link.address.map { "\($0) (\(link.interface))" }),
             ("Router", link.router),
             ("DNS", status.dns.isEmpty ? nil : status.dns.prefix(2).joined(separator: ", ")),
-            ("Tốc độ liên kết Wi-Fi", status.wifiRate.flatMap { $0 > 0 ? "\(Int($0)) Mb/s" : nil }),
+            (tr("Tốc độ liên kết Wi-Fi", "Wi-Fi link speed"), status.wifiRate.flatMap { $0 > 0 ? "\(Int($0)) Mb/s" : nil }),
         ]
         return rows.compactMap { label, value in value.map { (label, $0) } }
     }
@@ -118,8 +118,8 @@ extension NetworkLink.Kind {
     var label: String {
         switch self {
         case .wifi: "Wi-Fi"
-        case .ethernet: "Mạng dây"
-        case .other: "Mạng khác"
+        case .ethernet: tr("Mạng dây", "Ethernet")
+        case .other: tr("Mạng khác", "Other network")
         }
     }
 
@@ -152,20 +152,20 @@ extension NetworkStatus {
     /// Đủ ngắn để nằm cạnh notch.
     var problem: String? {
         switch connectivity {
-        case .none: "Mất mạng"
-        case .portal: "Cần đăng nhập"
-        case .limited: "Không có Internet"
+        case .none: tr("Mất mạng", "Offline")
+        case .portal: tr("Cần đăng nhập", "Sign-in needed")
+        case .limited: tr("Không có Internet", "No Internet")
         case .unknown, .full: nil
         }
     }
 
     var summary: String {
         switch connectivity {
-        case .none: "Mac chưa nối vào mạng nào"
-        case .portal: "Mạng này đòi đăng nhập trên trang web"
-        case .limited: "Đã nối nhưng không ra được Internet"
-        case .full: "Có Internet"
-        case .unknown: "Đã kết nối"
+        case .none: tr("Mac chưa nối vào mạng nào", "This Mac is not connected to any network")
+        case .portal: tr("Mạng này đòi đăng nhập trên trang web", "This network needs you to sign in on a web page")
+        case .limited: tr("Đã nối nhưng không ra được Internet", "Connected, but there is no Internet")
+        case .full: tr("Có Internet", "Internet is working")
+        case .unknown: tr("Đã kết nối", "Connected")
         }
     }
 }
@@ -185,13 +185,13 @@ extension NetworkEvent {
 
     var label: String {
         switch self {
-        case let .connected(kind): "Đã nối \(kind.label)"
-        case .disconnected: "Mất mạng"
-        case .needsLogin: "Mạng cần đăng nhập"
-        case .noInternet: "Không có Internet"
-        case .online: "Đã có Internet"
-        case let .vpnUp(name): "Đã bật \(name)"
-        case let .vpnDown(name): "Đã tắt \(name)"
+        case let .connected(kind): tr("Đã nối \(kind.label)", "\(kind.label) connected")
+        case .disconnected: tr("Mất mạng", "Offline")
+        case .needsLogin: tr("Mạng cần đăng nhập", "Sign-in needed")
+        case .noInternet: tr("Không có Internet", "No Internet")
+        case .online: tr("Đã có Internet", "Internet is back")
+        case let .vpnUp(name): tr("Đã bật \(name)", "\(name) on")
+        case let .vpnDown(name): tr("Đã tắt \(name)", "\(name) off")
         }
     }
 

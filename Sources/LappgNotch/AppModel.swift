@@ -156,7 +156,7 @@ final class AppModel {
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.receive(event) } }
             }
         } catch {
-            serverError = "Không mở được kênh nhận thông báo: \(error)"
+            serverError = tr("Không mở được kênh nhận thông báo: \(error)", "The notification channel could not be opened: \(error)")
         }
 
         startRemotes()
@@ -354,7 +354,7 @@ final class AppModel {
     func sendTestAlert() {
         enqueue(ClaudeAlert(
             kind: .done, sessionID: "test", project: "LappgNotch",
-            title: "Claude đã xong", message: "Đây là thông báo thử", turnDuration: 83
+            title: tr("Claude đã xong", "Claude finished"), message: tr("Đây là thông báo thử", "This is a test notification"), turnDuration: 83
         ))
     }
 
@@ -378,11 +378,11 @@ final class AppModel {
     func addRemote(_ destination: String) -> Bool {
         remoteMessage = nil
         guard let host = RemoteHost(destination: destination) else {
-            remoteMessage = "Địa chỉ không hợp lệ. Nhập như sau lệnh ssh, ví dụ user@10.0.0.5."
+            remoteMessage = tr("Địa chỉ không hợp lệ. Nhập như sau lệnh ssh, ví dụ user@10.0.0.5.", "Invalid address. Type what you would put after ssh, for example user@10.0.0.5.")
             return false
         }
         guard !remotes.contains(where: { $0.name == host.name }) else {
-            remoteMessage = "Máy \(host.name) đã có trong danh sách."
+            remoteMessage = tr("Máy \(host.name) đã có trong danh sách.", "\(host.name) is already in the list.")
             return false
         }
         changingRemote = host.name
@@ -394,9 +394,9 @@ final class AppModel {
                 remotes.append(host)
                 saveRemotes()
                 openTunnel(host)
-                remoteMessage = "Đã cài cho \(installed.agents.map(\.name).joined(separator: " và ")) trên \(host.name). "
-                    + (installed.hermesError.map { "Chưa nối được Hermes: \($0)" }
-                        ?? "Phiên đang mở ở đó có thể cần khởi động lại.")
+                remoteMessage = tr("Đã cài cho \(installed.agents.map(\.name).joined(separator: " và ")) trên \(host.name). ", "Set up \(installed.agents.map(\.name).joined(separator: " and ")) on \(host.name). ")
+                    + (installed.hermesError.map { tr("Chưa nối được Hermes: \($0)", "Hermes could not be connected: \($0)") }
+                        ?? tr("Phiên đang mở ở đó có thể cần khởi động lại.", "Sessions already open there may need a restart."))
             case let .failure(error):
                 remoteMessage = "\(host.name): \(error.localizedDescription)"
             }
@@ -416,7 +416,7 @@ final class AppModel {
             remotes.removeAll { $0.id == host.id }
             saveRemotes()
             if case let .failure(error) = result {
-                remoteMessage = "Đã bỏ \(host.name) khỏi danh sách nhưng chưa gỡ được hook trên đó: \(error.localizedDescription)"
+                remoteMessage = tr("Đã bỏ \(host.name) khỏi danh sách nhưng chưa gỡ được hook trên đó: \(error.localizedDescription)", "\(host.name) was removed from the list, but its hooks could not be removed: \(error.localizedDescription)")
             }
         }
     }
@@ -436,7 +436,7 @@ final class AppModel {
             tunnels[host.id] = (server, tunnel)
             tunnel.start()
         } catch {
-            remoteStates[host.id] = .failed("Không mở được kênh nhận thông báo: \(error)", retries: false)
+            remoteStates[host.id] = .failed(tr("Không mở được kênh nhận thông báo: \(error)", "The notification channel could not be opened: \(error)"), retries: false)
         }
     }
 

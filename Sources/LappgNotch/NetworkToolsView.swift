@@ -20,7 +20,7 @@ struct NetworkControls: View {
                 }
             }
             if !tools.profiles.isEmpty {
-                row("slider.horizontal.3", "Hồ sơ") {
+                row("slider.horizontal.3", tr("Hồ sơ", "Profile")) {
                     ForEach(tools.profiles.prefix(4)) { profile in chip(profile) }
                 }
             }
@@ -49,7 +49,7 @@ struct NetworkControls: View {
         // Không dùng disabled cho hồ sơ đang bật: nó làm chữ mờ đi khó đọc.
         .allowsHitTesting(!isActive)
         .disabled(tools.applying != nil)
-        .help("Đổi \(profile.service) sang hồ sơ này. Mất mạng thì app tự trả lại như cũ.")
+        .help(tr("Đổi \(profile.service) sang hồ sơ này. Mất mạng thì app tự trả lại như cũ.", "Switch \(profile.service) to this profile. If the connection breaks, the app restores the old settings."))
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
@@ -74,9 +74,9 @@ private struct WiFiRow: View {
     var body: some View {
         row("wifi", tools.currentWiFi ?? "Wi-Fi") {
             if confirmsOff {
-                button("Tắt, sẽ mất mạng") { confirmsOff = false; tools.setWiFi(on: false) }.foregroundStyle(.red)
+                button(tr("Tắt, sẽ mất mạng", "Turn off and disconnect")) { confirmsOff = false; tools.setWiFi(on: false) }.foregroundStyle(.red)
             } else if isOn {
-                button(tools.showsWiFiList ? "Đóng" : "Chọn mạng") {
+                button(tools.showsWiFiList ? tr("Đóng", "Close") : tr("Chọn mạng", "Choose network")) {
                     tools.showsWiFiList.toggle()
                     if tools.showsWiFiList { tools.scan() }
                 }
@@ -116,7 +116,7 @@ private struct PillSwitch: View {
         .buttonStyle(.plain)
         .animation(.smooth(duration: 0.2), value: isOn)
         .accessibilityLabel(label)
-        .accessibilityValue(isOn ? "Bật" : "Tắt")
+        .accessibilityValue(isOn ? tr("Bật", "On") : tr("Tắt", "Off"))
         .accessibilityAddTraits(.isToggle)
     }
 }
@@ -127,11 +127,11 @@ struct WiFiList: View {
     var body: some View {
         Group {
             if tools.needsLocation {
-                notice("macOS chỉ cho xem tên Wi-Fi khi app có quyền Vị trí. App không đọc vị trí của bạn.", "Mở Cài đặt hệ thống", tools.openLocationSettings)
+                notice(tr("macOS chỉ cho xem tên Wi-Fi khi app có quyền Vị trí. App không đọc vị trí của bạn.", "macOS only shows Wi-Fi names to apps with Location access. The app does not read your location."), tr("Mở Cài đặt hệ thống", "Open System Settings"), tools.openLocationSettings)
             } else if tools.wifiNetworks.isEmpty {
                 HStack(spacing: 8) {
                     if tools.isScanning { ProgressView().controlSize(.small) }
-                    Text(tools.isScanning ? "Đang tìm Wi-Fi…" : "Không thấy Wi-Fi nào").font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(tools.isScanning ? tr("Đang tìm Wi-Fi…", "Looking for Wi-Fi…") : tr("Không thấy Wi-Fi nào", "No Wi-Fi networks found")).font(.system(size: 12)).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -168,7 +168,7 @@ private struct WiFiNetworkRow: View {
                 Spacer(minLength: 8)
                 if tools.joining == network.name { ProgressView().controlSize(.mini) }
                 if isCurrent { Image(systemName: "checkmark").foregroundStyle(.green) }
-                else if network.isKnown { Text("Đã lưu").foregroundStyle(.secondary) }
+                else if network.isKnown { Text(tr("Đã lưu", "Saved")).foregroundStyle(.secondary) }
                 if network.security != .open { Image(systemName: "lock.fill").foregroundStyle(.secondary) }
             }
             .font(.system(size: 10, weight: .bold))
@@ -190,20 +190,20 @@ struct NetworkProfilesSection: View {
     @State private var editing: NetworkProfile?
 
     var body: some View {
-        Section("Hồ sơ mạng") {
+        Section(tr("Hồ sơ mạng", "Network profiles")) {
             ForEach(tools.profiles) { profile in
                 LabeledContent {
-                    Button("Sửa") { editing = profile }
-                    Button("Xoá") { tools.profiles.removeAll { $0.id == profile.id } }
+                    Button(tr("Sửa", "Edit")) { editing = profile }
+                    Button(tr("Xoá", "Delete")) { tools.profiles.removeAll { $0.id == profile.id } }
                 } label: {
                     Text(profile.name)
                     Text(summary(profile)).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Button("Thêm hồ sơ…") {
+            Button(tr("Thêm hồ sơ…", "Add profile…")) {
                 editing = NetworkProfile(name: "", service: SystemNetworkConfigurator.services().first ?? "Wi-Fi", settings: .init())
             }
-            Text("Đổi nhanh IP và DNS ở tab Mạng. App lưu cấu hình cũ trước khi đổi, thử lại Internet bằng captive.apple.com, và tự trả lại như cũ nếu mất mạng.")
+            Text(tr("Đổi nhanh IP và DNS ở tab Mạng. App lưu cấu hình cũ trước khi đổi, thử lại Internet bằng captive.apple.com, và tự trả lại như cũ nếu mất mạng.", "Switch IP and DNS quickly from the Network tab. The app saves the old settings first, checks the Internet through captive.apple.com, and restores them if the connection breaks."))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .sheet(item: $editing) { profile in
@@ -212,18 +212,18 @@ struct NetworkProfilesSection: View {
                 tools.refresh()
             }
         }
-        Section("Chạy lệnh khi mạng đổi") {
-            Toggle("Chạy các tệp trong thư mục network.d", isOn: $tools.runsScripts)
-            Button("Mở thư mục") { tools.openScriptFolder() }
+        Section(tr("Chạy lệnh khi mạng đổi", "Run scripts when the network changes")) {
+            Toggle(tr("Chạy các tệp trong thư mục network.d", "Run the files in the network.d folder"), isOn: $tools.runsScripts)
+            Button(tr("Mở thư mục", "Open folder")) { tools.openScriptFolder() }
             if let error = tools.scriptError { Text(error).font(.caption).foregroundStyle(.red) }
-            Text("Mỗi tệp nhận tên cổng và việc vừa xảy ra: up, down, vpn-up, vpn-down, connectivity-change. Chỉ chạy tệp của bạn, có quyền thực thi và người khác không sửa được; mỗi tệp tối đa 30 giây.")
+            Text(tr("Mỗi tệp nhận tên cổng và việc vừa xảy ra: up, down, vpn-up, vpn-down, connectivity-change. Chỉ chạy tệp của bạn, có quyền thực thi và người khác không sửa được; mỗi tệp tối đa 30 giây.", "Each file gets the interface name and what happened: up, down, vpn-up, vpn-down, connectivity-change. Only executable files that you own and nobody else can edit are run, for at most 30 seconds each."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
 
     private func summary(_ profile: NetworkProfile) -> String {
-        let address = profile.settings.manual?.address ?? "IP tự động"
-        let dns = profile.settings.dns.isEmpty ? "DNS tự động" : "DNS " + profile.settings.dns.joined(separator: ", ")
+        let address = profile.settings.manual?.address ?? tr("IP tự động", "Automatic IP")
+        let dns = profile.settings.dns.isEmpty ? tr("DNS tự động", "Automatic DNS") : "DNS " + profile.settings.dns.joined(separator: ", ")
         return "\(profile.service) · \(address) · \(dns)"
     }
 }
@@ -246,30 +246,30 @@ private struct ProfileEditor: View {
     }
 
     var body: some View {
-        let problem = result.name.isEmpty ? "Đặt tên cho hồ sơ" : result.settings.problem
+        let problem = result.name.isEmpty ? tr("Đặt tên cho hồ sơ", "Name this profile") : result.settings.problem
         VStack(spacing: 0) {
             Form {
-                TextField("Tên", text: $profile.name, prompt: Text("Công ty"))
-                Picker("Áp dụng cho", selection: $profile.service) {
+                TextField(tr("Tên", "Name"), text: $profile.name, prompt: Text(tr("Công ty", "Office")))
+                Picker(tr("Áp dụng cho", "Applies to"), selection: $profile.service) {
                     ForEach(Array(Set(SystemNetworkConfigurator.services() + [profile.service])).sorted(), id: \.self) { Text($0) }
                 }
-                Picker("Địa chỉ IP", selection: $isManual) {
-                    Text("Tự động (DHCP)").tag(false)
-                    Text("Tự nhập").tag(true)
+                Picker(tr("Địa chỉ IP", "IP address"), selection: $isManual) {
+                    Text(tr("Tự động (DHCP)", "Automatic (DHCP)")).tag(false)
+                    Text(tr("Tự nhập", "Manual")).tag(true)
                 }
                 if isManual {
                     TextField("IP", text: $manual.address, prompt: Text("10.0.0.5"))
                     TextField("Subnet mask", text: $manual.mask)
                     TextField("Router", text: $manual.router, prompt: Text("10.0.0.1"))
                 }
-                TextField("DNS", text: $dns, prompt: Text("Để trống là tự động"))
+                TextField("DNS", text: $dns, prompt: Text(tr("Để trống là tự động", "Leave empty for automatic")))
             }
             .formStyle(.grouped)
             HStack {
                 Text(problem ?? "").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("Huỷ") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Lưu") { save(result); dismiss() }.keyboardShortcut(.defaultAction).disabled(problem != nil)
+                Button(tr("Huỷ", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Lưu", "Save")) { save(result); dismiss() }.keyboardShortcut(.defaultAction).disabled(problem != nil)
             }
             .padding([.horizontal, .bottom], 20)
         }

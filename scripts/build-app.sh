@@ -12,6 +12,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/LappgNotch" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
+cp -R Resources/*.lproj "$app/Contents/Resources/"
 cp LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
 
 # Chữ ký ổn định giúp macOS nhớ quyền Full Disk Access sau mỗi lần build.

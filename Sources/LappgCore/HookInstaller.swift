@@ -8,7 +8,7 @@ public struct HookInstaller: Sendable {
     public enum InstallError: LocalizedError {
         case unreadableSettings
         public var errorDescription: String? {
-            "settings.json không phải JSON hợp lệ nên app không sửa. Hãy kiểm tra lại tệp rồi thử lại."
+            tr("settings.json không phải JSON hợp lệ nên app không sửa. Hãy kiểm tra lại tệp rồi thử lại.", "settings.json is not valid JSON, so the app left it alone. Check the file and try again.")
         }
     }
 
