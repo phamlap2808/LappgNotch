@@ -28,6 +28,15 @@ The script signs with an Apple Development certificate if you have one, and ad h
 
 The app is in English by default. To switch to Vietnamese, choose it in **Settings…** → **General** and reopen the app.
 
+## Updates
+
+The app asks GitHub once a day whether there is a new version, and tells you once in the notch. It never installs anything by itself: click **Update and reopen** in **Settings…** and it downloads the new version, checks it against the SHA-256 on GitHub, replaces the old app and reopens.
+
+- The request to `api.github.com` carries nothing about you or your Mac beyond what any web request does. Turn off **Check every day** to stop it; **Check for updates…** in the menu bar still works.
+- After an update, macOS may ask again for Accessibility, Location and Full Disk Access, because releases are not signed with an Apple Developer ID.
+- The app needs write access to the folder it is in. The SHA-256 protects against a damaged download, not against someone taking over the GitHub account.
+- Version 0.2.0 and earlier do not have this feature: download the next version by hand once.
+
 ## Use
 
 - At rest, the notch shows three bars for CPU, GPU and RAM and the CPU percentage on the left. The battery is on the right, along with the Claude or Hermes status when there is a session.

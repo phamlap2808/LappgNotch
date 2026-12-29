@@ -21,6 +21,11 @@ publish\LappgNotch.exe
 
 App mặc định là tiếng Anh. Muốn dùng tiếng Việt, bấm phải biểu tượng ở khay hệ thống, mở **Ngôn ngữ / Language**, chọn **Tiếng Việt** rồi mở lại app.
 
+## Cập nhật
+
+Mỗi ngày app hỏi GitHub một lần xem có bản mới không. Muốn cập nhật, bấm phải biểu tượng ở khay hệ thống rồi chọn **Cập nhật lên bản …**: app tải về, đối chiếu mã SHA-256, thay các tệp của nó rồi mở lại. Tệp khác trong thư mục được giữ nguyên.
+Tắt **Tự kiểm tra bản mới mỗi ngày** để ngừng hỏi. Bản 0.2.0 trở về trước chưa có tính năng này: hãy tự tải bản kế tiếp một lần.
+
 ## Kết nối Claude Code và Hermes
 
 Bấm nút trong bảng, hoặc bấm phải biểu tượng ở khay hệ thống. Bấm lần nữa ở khay để ngắt.

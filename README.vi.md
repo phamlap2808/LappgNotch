@@ -28,6 +28,15 @@ Script ký bằng chứng chỉ Apple Development nếu có, nếu không thì k
 
 App mặc định là tiếng Anh. Muốn dùng tiếng Việt, vào **Settings…** → **General** → **Ngôn ngữ / Language**, chọn **Tiếng Việt** rồi mở lại app.
 
+## Cập nhật
+
+Mỗi ngày app hỏi GitHub một lần xem có bản mới không, và báo một lần ở notch. App không bao giờ tự cài: bấm **Cập nhật và mở lại** trong **Cài đặt…** thì app mới tải bản mới, đối chiếu với mã SHA-256 trên GitHub, thay bản cũ rồi mở lại.
+
+- Yêu cầu gửi tới `api.github.com` không kèm gì về bạn hay máy Mac, ngoài những thứ mà mọi yêu cầu web đều có. Tắt **Tự kiểm tra mỗi ngày** để ngừng; mục **Kiểm tra bản mới…** trên thanh menu vẫn dùng được.
+- Sau khi cập nhật, macOS có thể hỏi lại quyền Accessibility, Vị trí và Full Disk Access, vì bản phát hành chưa ký bằng Apple Developer ID.
+- App cần quyền ghi vào thư mục chứa nó. Mã SHA-256 giúp phát hiện tệp tải hỏng, không chống được trường hợp tài khoản GitHub bị chiếm.
+- Bản 0.2.0 trở về trước chưa có tính năng này: hãy tự tải bản kế tiếp một lần.
+
 ## Sử dụng
 
 - Bình thường notch hiện ba vạch CPU, GPU, RAM và phần trăm CPU ở bên trái; bên phải là pin, kèm trạng thái Claude hoặc Hermes khi có phiên.

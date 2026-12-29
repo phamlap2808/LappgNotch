@@ -21,6 +21,11 @@ Put the app in its final place before connecting: the Claude hook calls `LappgNo
 
 The app is in English by default. To switch to Vietnamese, right-click the tray icon, open **Ngôn ngữ / Language**, choose **Tiếng Việt** and reopen the app.
 
+## Updates
+
+The app asks GitHub once a day whether there is a new version. To update, right-click the tray icon and choose **Update to …**: the app downloads it, checks its SHA-256, replaces its own files and reopens. Other files in the folder are left alone.
+Turn off **Check for updates every day** to stop the daily request. Version 0.2.0 and earlier do not have this: download the next version by hand once.
+
 ## Connect Claude Code and Hermes
 
 Use the buttons in the panel, or right-click the tray icon. Choose the same item again to disconnect.
