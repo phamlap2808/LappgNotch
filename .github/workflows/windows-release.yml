@@ -36,7 +36,7 @@ jobs:
         run: |
           dotnet publish LappgNotch -c Release -r win-${{ matrix.arch }} --self-contained -p:PublishReadyToRun=true -p:DebugType=none -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o pack/LappgNotch
           if ($LASTEXITCODE) { exit 1 }
-          Copy-Item ../LICENSE, README.md, README.en.md pack/LappgNotch
+          Copy-Item ../LICENSE, README.md, README.vi.md pack/LappgNotch
           Compress-Archive pack/LappgNotch LappgNotch-$env:VERSION-windows-${{ matrix.arch }}.zip
           Get-Item *.zip | Select-Object Name, Length | Out-String
           Expand-Archive *.zip unpacked
@@ -62,9 +62,15 @@ jobs:
         run: |
           $env:LAPPG_TEST_PLUGIN = "$PWD\Tests\drive_plugin.py"
           $env:DOTNET_ROOT = 'C:\none'
+          $env:LAPPG_LANG = 'vi'
           $app = Start-Process unpacked/LappgNotch/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots" -PassThru
           if (-not $app.WaitForExit(480000)) { $app.Kill(); Write-Error 'Self-test timed out' }
           if (Test-Path shots/report.txt) { Get-Content shots/report.txt }
+          if ($app.ExitCode -ne 0) { exit 1 }
+          $env:LAPPG_LANG = $null # mặc định phải là tiếng Anh
+          $app = Start-Process unpacked/LappgNotch/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots\en" -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Error 'English self-test timed out' }
+          Get-Content shots/en/report.txt
           if ($app.ExitCode -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()

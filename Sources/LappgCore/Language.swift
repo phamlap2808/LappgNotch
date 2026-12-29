@@ -4,14 +4,14 @@
 import Foundation
 
 public enum AppLanguage {
-    /// Tiếng Việt khi macOS (hoặc lựa chọn trong Cài đặt) là tiếng Việt, còn lại là tiếng Anh.
+    /// Mặc định là tiếng Anh trên mọi máy; tiếng Việt khi người dùng chọn trong Cài đặt.
     /// Đặt `LAPPG_LANG=vi` hoặc `en` để ép khi chạy test.
     public static let isVietnamese: Bool = {
-        let language = ProcessInfo.processInfo.environment["LAPPG_LANG"] ?? Bundle.main.preferredLocalizations.first
-        return language?.hasPrefix("vi") == true
+        let language = ProcessInfo.processInfo.environment["LAPPG_LANG"] ?? override
+        return language == "vi"
     }()
 
-    /// Lựa chọn riêng cho app, nil là theo máy. macOS chỉ đọc lại khi mở app.
+    /// Lựa chọn riêng cho app, kể cả đặt trong Cài đặt hệ thống. nil là chưa chọn. Có hiệu lực khi mở lại app.
     public static var override: String? {
         get {
             let domain = Bundle.main.bundleIdentifier.flatMap(UserDefaults.standard.persistentDomain)

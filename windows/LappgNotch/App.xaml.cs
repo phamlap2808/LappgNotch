@@ -62,22 +62,22 @@ public partial class App : Application
         }
     }
 
-    /// <summary>"vi", "en", hoặc null là theo Windows. LAPPG_LANG dùng khi kiểm tra được ưu tiên hơn.</summary>
-    internal static string? Language =>
-        Environment.GetEnvironmentVariable("LAPPG_LANG") ?? (Registry.GetValue(SettingsKey, "Language", "") is string { Length: > 0 } saved ? saved : null);
+    /// <summary>"vi" hoặc "en", chưa chọn thì là "en". LAPPG_LANG dùng khi kiểm tra được ưu tiên hơn.</summary>
+    internal static string Language =>
+        Environment.GetEnvironmentVariable("LAPPG_LANG") ?? (Registry.GetValue(SettingsKey, "Language", "") as string == "vi" ? "vi" : "en");
 
     /// <summary>Tên menu và tên ngôn ngữ không dịch, để ai lỡ chọn nhầm vẫn tìm lại được.</summary>
     private Forms.ToolStripMenuItem LanguageMenu()
     {
         var menu = new Forms.ToolStripMenuItem("Ngôn ngữ / Language");
-        foreach (var (title, value) in new[] { (Tr("Theo Windows", "Same as Windows"), ""), ("Tiếng Việt", "vi"), ("English", "en") })
+        foreach (var (title, value) in new[] { ("English", "en"), ("Tiếng Việt", "vi") })
         {
             menu.DropDownItems.Add(new Forms.ToolStripMenuItem(title, null, (sender, _) =>
             {
                 Registry.SetValue(SettingsKey, "Language", value);
                 foreach (Forms.ToolStripMenuItem item in menu.DropDownItems) item.Checked = item == sender;
                 tray?.ShowBalloonTip(4000, "LappgNotch", Tr("Mở lại app để đổi ngôn ngữ.", "Reopen the app to change the language."), Forms.ToolTipIcon.Info);
-            }) { Checked = (Language ?? "") == value });
+            }) { Checked = Language == value });
         }
         return menu;
     }

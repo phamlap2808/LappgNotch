@@ -10,11 +10,10 @@ namespace LappgNotch;
 public static class Lang
 {
     /// <summary>
-    /// Tiếng Việt khi Windows dùng tiếng Việt, còn lại là tiếng Anh. Chỉ đặt lại trước khi có cửa sổ nào.
+    /// Mặc định là tiếng Anh trên mọi máy; tiếng Việt khi người dùng chọn ở khay hệ thống. Chỉ đặt lại trước khi có cửa sổ nào.
     /// Đặt LAPPG_LANG=vi hoặc en để ép khi kiểm tra.
     /// </summary>
-    public static bool IsVietnamese { get; set; } =
-        (Environment.GetEnvironmentVariable("LAPPG_LANG") ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) == "vi";
+    public static bool IsVietnamese { get; set; } = Environment.GetEnvironmentVariable("LAPPG_LANG") == "vi";
 
     public static CultureInfo Culture => CultureInfo.GetCultureInfo(IsVietnamese ? "vi-VN" : "en-US");
 

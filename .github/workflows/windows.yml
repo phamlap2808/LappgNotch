@@ -50,6 +50,7 @@ jobs:
       - name: Self-test on the real taskbar
         shell: pwsh
         env:
+          LAPPG_LANG: vi # bài kiểm tra đầy đủ so với chữ tiếng Việt
           LAPPG_TEST_CLAUDE: 1
           LAPPG_TEST_NETWORK: 1
         run: |
@@ -64,11 +65,10 @@ jobs:
             exit 1
           }
           if ($app.ExitCode -ne 0) { exit 1 }
+      # Không đặt ngôn ngữ: app phải tự hiện tiếng Anh.
       - name: English screenshots
         if: ${{ !cancelled() }}
         shell: pwsh
-        env:
-          LAPPG_LANG: en
         run: |
           $app = Start-Process publish/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots\en" -PassThru
           if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Error 'English self-test timed out' }

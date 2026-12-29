@@ -1,67 +1,66 @@
-# LappgNotch cho Windows 11 (bản thử)
+# LappgNotch for Windows 11 (preview)
 
-**Tiếng Việt** · [English](README.en.md)
+**English** · [Tiếng Việt](README.vi.md)
 
-Thanh nhỏ cạnh khay hệ thống hiện CPU, GPU, RAM và tiến độ của Claude Code, Hermes. Bấm vào để mở bảng.
+A small strip next to the system tray shows CPU, GPU, RAM and the progress of Claude Code and Hermes. Click it to open the panel.
 
-<img src="../docs/images/windows.png" width="760" alt="Bảng Tổng quan, lịch sử thông báo và tab Mạng">
+<img src="../docs/images/en/windows.png" width="760" alt="Overview panel, notification history and Network tab">
 
-Ảnh chụp trên Windows 11 thật với dữ liệu mẫu.
+Screenshots from a real Windows 11 desktop with sample data.
 
-## Cài
+## Install
 
-Cần [.NET 10 SDK](https://dotnet.microsoft.com/download).
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
 dotnet publish LappgNotch -c Release -o publish
 publish\LappgNotch.exe
 ```
 
-Đặt app ở chỗ cố định trước khi kết nối: hook của Claude gọi thẳng tệp `LappgNotch.exe`. Đổi chỗ thì mở lại app một lần để nó sửa hook.
+Put the app in its final place before connecting: the Claude hook calls `LappgNotch.exe` directly. If you move it, open the app once so it can repair the hook.
 
-App theo ngôn ngữ hiển thị của Windows: máy tiếng Việt thì hiện tiếng Việt, còn lại hiện tiếng Anh. Muốn chọn riêng, bấm phải biểu tượng ở khay hệ thống rồi mở **Ngôn ngữ / Language**.
+The app is in English by default. To switch to Vietnamese, right-click the tray icon, open **Ngôn ngữ / Language**, choose **Tiếng Việt** and reopen the app.
 
-## Kết nối Claude Code và Hermes
+## Connect Claude Code and Hermes
 
-Bấm nút trong bảng, hoặc bấm phải biểu tượng ở khay hệ thống. Bấm lần nữa ở khay để ngắt.
+Use the buttons in the panel, or right-click the tray icon. Choose the same item again to disconnect.
 
-- **Claude Code:** app thêm hook vào `%USERPROFILE%\.claude\settings.json`, sao lưu tệp trước khi sửa và giữ nguyên hook khác.
-- **Hermes:** app chép plugin vào `%LOCALAPPDATA%\hermes\plugins\lappgnotch` rồi nhờ lệnh `hermes` bật.
+- **Claude Code:** the app adds hooks to `%USERPROFILE%\.claude\settings.json`, backs the file up first and keeps your other hooks.
+- **Hermes:** the app copies a plugin to `%LOCALAPPDATA%\hermes\plugins\lappgnotch` and has the `hermes` command enable it.
 
-Phiên đang mở sẵn có thể cần khởi động lại. Sự kiện đi qua named pipe mà chỉ tài khoản của bạn mở được, không ra mạng.
-Trợ lý chạy trong WSL hoặc trên máy khác chưa được hỗ trợ.
+Sessions that were already open may need a restart. Events travel through a named pipe that only your account can open, never over the network.
+Assistants running in WSL or on other machines are not supported yet.
 
-## Thông báo của mọi app
+## Notifications from every app
 
-Bật **Thay thông báo của Windows** ở khay hệ thống. Banner có nút riêng (cuộc gọi, báo thức) vẫn để Windows hiện.
-Tab **Thông báo** giữ 100 mục gần nhất trong bộ nhớ, thoát app là mất.
+Turn on **Replace Windows notifications** from the tray icon. Banners with their own buttons (calls, alarms) are left to Windows.
+The **Notifications** tab keeps the latest 100 in memory until you quit.
 
-## Mạng
+## Network
 
-<img src="../docs/images/windows-network.png" width="760" alt="Chọn Wi-Fi ở giao diện sáng, Wi-Fi cần đăng nhập và khi mất mạng">
+<img src="../docs/images/en/windows-network.png" width="760" alt="Choosing Wi-Fi, Wi-Fi that needs a sign-in, and offline">
 
-Tab **Mạng** hiện cổng đang dùng, VPN, tốc độ, IP, router và DNS. Khi bạn bấm, tab này còn:
+The **Network** tab shows the active adapter, VPN, speed, IP, router and DNS. From there you can also:
 
-- **Bật, tắt VPN** đã cài trong Cài đặt của Windows, và Tailscale. VPN của app khác thì chưa điều khiển được.
-- **Bật, tắt Wi-Fi và chọn mạng.** Windows chỉ cho xem tên mạng khi bật quyền Vị trí. App không lưu mật khẩu.
-- **Đổi hồ sơ mạng** (IP và DNS, IPv4). Windows hỏi quyền quản trị mỗi lần đổi. Mất mạng thì app tự trả lại cấu hình cũ.
+- **Turn VPNs on and off**, for those set up in Windows Settings and Tailscale. VPNs from other apps cannot be controlled yet.
+- **Turn Wi-Fi on and off and choose a network.** Windows only shows network names when Location access is on. The app does not store passwords.
+- **Switch network profiles** (IPv4 address and DNS). Windows asks for administrator approval each time. If the connection breaks, the app restores the old settings.
 
-Lựa chọn ở khay hệ thống:
+Options in the tray menu:
 
-- **Báo khi mạng đổi** (mặc định bật): thanh nhỏ báo khi mất mạng, đổi giữa Wi-Fi và mạng dây, bật hoặc tắt VPN.
-- **Kiểm tra có Internet thật** (mặc định tắt): biết khi Wi-Fi đòi đăng nhập hoặc không ra được Internet. Khi bật, app tải một trang nhỏ
-  từ `www.msftconnecttest.com` mỗi 5 phút và mỗi lần đổi mạng, khoảng 20 giây một lần khi mạng có vấn đề.
+- **Notify when the network changes** (on by default): the strip tells you when the network drops, when you move between Wi-Fi and Ethernet, and when a VPN turns on or off.
+- **Check for a working Internet connection** (off by default): detects Wi-Fi that needs a sign-in or has no Internet. When on, the app loads a small page
+  from `www.msftconnecttest.com` every 5 minutes and after each network change, about every 20 seconds while there is a problem.
+- **Network profiles…**: create, edit and delete profiles (shown below).
+- **Run scripts when the network changes** (off by default): runs the `.cmd`, `.bat`, `.ps1` and `.exe` files in `%APPDATA%\LappgNotch\network.d` one after another, for at most 30 seconds each.
+  Argument 1 is the adapter number; argument 2 is `up`, `down`, `vpn-up`, `vpn-down` or `connectivity-change`.
+  Environment variables: `CONNECTIVITY_STATE`, `IP4_ADDRESS`, `IP4_GATEWAY`, `CONNECTION_ID` (the VPN name).
 
-- **Hồ sơ mạng…**: tạo, sửa, xoá hồ sơ (ảnh bên dưới).
-- **Chạy lệnh khi mạng đổi** (mặc định tắt): chạy lần lượt các tệp `.cmd`, `.bat`, `.ps1`, `.exe` trong `%APPDATA%\LappgNotch\network.d`, mỗi tệp tối đa 30 giây.
-  Tham số 1 là số của card mạng, tham số 2 là `up`, `down`, `vpn-up`, `vpn-down` hoặc `connectivity-change`.
-  Biến môi trường: `CONNECTIVITY_STATE`, `IP4_ADDRESS`, `IP4_GATEWAY`, `CONNECTION_ID` (tên VPN).
+<img src="../docs/images/en/windows-profiles.png" width="680" alt="The Network profiles window: the list, and the editor with IP, router and DNS">
 
-<img src="../docs/images/windows-profiles.png" width="680" alt="Cửa sổ Hồ sơ mạng: danh sách và phần sửa IP, router, DNS">
+The ideas come from [NetworkManager](https://github.com/NetworkManager/NetworkManager); the code is written separately.
 
-Ý tưởng lấy từ [NetworkManager](https://github.com/NetworkManager/NetworkManager), mã viết riêng.
+## Testing
 
-## Kiểm tra
-
-`dotnet test Tests` chạy được trên mọi hệ điều hành. `LappgNotch.exe --shots thư-mục` thử trên thanh tác vụ thật; nó khởi động lại
-Explorer và đổi giao diện sáng/tối, nên chỉ chạy trên máy ảo.
+`dotnet test Tests` runs on any operating system. `LappgNotch.exe --shots folder` tests on the real taskbar; it restarts
+Explorer and switches between light and dark mode, so only run it on a virtual machine.

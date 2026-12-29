@@ -8,8 +8,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var model: AppModel
-    @State private var language = AppLanguage.override
-    private static let openedLanguage = AppLanguage.override
+    @State private var language = openedLanguage
+    private static let openedLanguage = AppLanguage.isVietnamese ? "vi" : "en"
     @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
     @State private var newRemote = ""
@@ -139,9 +139,8 @@ struct SettingsView: View {
             Section(tr("Chung", "General")) {
                 // Tên ngôn ngữ và nhãn không dịch, để ai lỡ chọn nhầm vẫn tìm lại được.
                 Picker("Ngôn ngữ / Language", selection: $language) {
-                    Text(tr("Theo macOS", "Same as macOS")).tag(String?.none)
-                    Text("Tiếng Việt").tag(String?.some("vi"))
-                    Text("English").tag(String?.some("en"))
+                    Text("English").tag("en")
+                    Text("Tiếng Việt").tag("vi")
                 }
                 .onChange(of: language) { AppLanguage.override = language }
                 if language != Self.openedLanguage {
