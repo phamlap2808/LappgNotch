@@ -15,6 +15,11 @@ namespace LappgNotch;
 internal static class AppLookup
 {
     private static readonly ConcurrentDictionary<string, (string? Id, ImageSource? Icon)> Known = new();
+    private static readonly Lock Reading = new();
+    private static Dictionary<string, string> apps = [];
+
+    /// <summary>Đọc sẵn danh sách app để thông báo đầu tiên kịp có biểu tượng.</summary>
+    public static void Warm() => Task.Run(() => { lock (Reading) if (apps.Count == 0) apps = ReadApps(); });
 
     /// <summary>Đọc cả danh sách app mất chút thời gian: gọi trên luồng nền trước khi hiện.</summary>
     public static Task Prepare(string name) => Task.Run(() => Find(name));
@@ -34,19 +39,33 @@ internal static class AppLookup
     {
         if (Known.TryGetValue(name, out var known)) return known;
         var id = AppId(name);
-        return Known[name] = (id, id is null ? null : LoadIcon(id));
+        var found = (id, id is null ? null : LoadIcon(id));
+        // Chỉ nhớ khi tìm được: Explorer đang bận thì lần này hỏng nhưng lần sau có thể được.
+        if (found.Item2 is not null) Known[name] = found;
+        return found;
     }
 
     private static string? AppId(string name)
     {
+        lock (Reading)
+        {
+            if (apps.TryGetValue(name, out var id)) return id;
+            apps = ReadApps(); // app mới cài
+            return apps.GetValueOrDefault(name);
+        }
+    }
+
+    private static Dictionary<string, string> ReadApps()
+    {
+        var found = new Dictionary<string, string>(StringComparer.CurrentCultureIgnoreCase);
         try
         {
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
             foreach (var item in shell.NameSpace("shell:AppsFolder").Items())
-                if (string.Equals((string)item.Name, name, StringComparison.CurrentCultureIgnoreCase)) return (string)item.Path;
+                found.TryAdd((string)item.Name, (string)item.Path);
         }
         catch (Exception error) when (error is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
-        return null;
+        return found;
     }
 
     private static ImageSource? LoadIcon(string id)

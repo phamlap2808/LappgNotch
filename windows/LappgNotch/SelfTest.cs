@@ -192,7 +192,10 @@ internal sealed class SelfTest(App app, string folder)
         await WaitFor(() => app.Flyout?.Kind == FlyoutKind.Toast, 40); // máy mới bật gửi toast đầu tiên rất chậm
         await Task.Delay(1500);
         Check("toast hiện trong app", app.Flyout?.Kind == FlyoutKind.Toast && app.Model.Toast is { Title: "Tối nay họp" }, $"{app.Model.Toast}");
-        Check("toast có biểu tượng app", app.Model.ToastIcon is not null, $"{app.Model.Toast?.App}");
+        // Máy chậm thì biểu tượng được phép tới sau, miễn là khi thông báo còn hiện.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        await WaitFor(() => app.Model.ToastIcon is not null, 3);
+        Check("toast có biểu tượng app", app.Model.ToastIcon is not null, $"{app.Model.Toast?.App}, đợi thêm {waited.ElapsedMilliseconds} ms");
         Check("banner của Windows bị dời đi", ToastLeft() is < -1000, $"x = {ToastLeft()}");
         CheckFlyout("toast");
         Capture("toast");

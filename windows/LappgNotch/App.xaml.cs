@@ -226,7 +226,11 @@ public partial class App : Application
 
     private void SyncToasts()
     {
-        if (ReplacesToasts) toasts ??= new(OnToast, () => flyout is null or { Kind: FlyoutKind.Toast });
+        if (ReplacesToasts)
+        {
+            AppLookup.Warm();
+            toasts ??= new(OnToast, () => flyout is null or { Kind: FlyoutKind.Toast });
+        }
         else
         {
             toasts?.Dispose();
