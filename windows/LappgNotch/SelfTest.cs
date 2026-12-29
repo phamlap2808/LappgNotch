@@ -221,12 +221,14 @@ internal sealed class SelfTest(App app, string folder)
         }
         tools.CloseWifiList();
         var window = app.OpenProfiles();
+        window.Topmost = true; // cửa sổ dòng lệnh của máy kiểm tra hay nằm đè lên
         await Task.Delay(1200);
         Capture($"{name}-profiles");
         window.Edit(Office);
         await Task.Delay(700);
         Capture($"{name}-profile-edit");
         window.Close();
+        tools.IsFake = false;
         tools.Profiles = saved;
         await Task.Delay(1000);
     }

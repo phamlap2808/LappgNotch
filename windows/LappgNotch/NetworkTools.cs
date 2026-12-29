@@ -83,7 +83,7 @@ internal sealed class NetworkTools : INotifyPropertyChanged
     /// <summary>Đọc lại từ hệ thống: VPN và Wi-Fi có thể bị đổi ở nơi khác.</summary>
     public async void Refresh()
     {
-        if (isRefreshing) return;
+        if (isRefreshing || IsFake) return;
         isRefreshing = true;
         try
         {
@@ -113,9 +113,13 @@ internal sealed class NetworkTools : INotifyPropertyChanged
         Changed();
     }
 
+    /// <summary>Đang chụp ảnh với dữ liệu mẫu: không để dữ liệu thật ghi đè.</summary>
+    internal bool IsFake { get; set; }
+
     /// <summary>Chỉ dùng khi tự chụp ảnh.</summary>
     internal void Fake(List<WifiNetwork> wifi, List<VpnService> vpn, bool showsList)
     {
+        IsFake = true;
         (isWifiOn, networks, vpns, ShowsWifiList) = (true, wifi, vpn, showsList);
         active = Profiles.FirstOrDefault()?.Id;
         Rebuild();
