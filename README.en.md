@@ -160,7 +160,7 @@ Limits:
 
 A small strip on the taskbar shows CPU, GPU, RAM and the progress of Claude Code and Hermes; click it to open the panel. It also has notification history for every app and a Network tab with VPN, Wi-Fi and network profiles. This is a preview; see [windows/README.en.md](windows/README.en.md) for setup and limits.
 
-Ready-made downloads for macOS and Windows are on the [Releases](https://github.com/phamlap2808/LappgNotch/releases) page. Version 0.1.0 has neither the network features nor English; build from source to get them.
+Ready-made downloads for macOS and Windows are on the [Releases](https://github.com/phamlap2808/LappgNotch/releases) page.
 
 ## Focus permission
 

@@ -160,7 +160,7 @@ Giới hạn:
 
 Thanh nhỏ trên thanh tác vụ hiện CPU, GPU, RAM và tiến độ của Claude Code, Hermes; bấm vào để mở bảng. Bản này cũng có lịch sử thông báo của mọi app và tab Mạng với VPN, Wi-Fi, hồ sơ mạng. Đây là bản thử, xem cách cài và giới hạn ở [windows/README.md](windows/README.md).
 
-Bản tải sẵn cho macOS và Windows có ở [Releases](https://github.com/phamlap2808/LappgNotch/releases). Bản 0.1.0 chưa có phần mạng và tiếng Anh; muốn dùng thì build từ mã nguồn.
+Bản tải sẵn cho macOS và Windows có ở [Releases](https://github.com/phamlap2808/LappgNotch/releases).
 
 ## Quyền cho Focus
 

@@ -23,7 +23,7 @@ jobs:
         shell: pwsh
         working-directory: windows
     env:
-      VERSION: 0.1.0
+      VERSION: 0.2.0
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,7 +36,7 @@ jobs:
         run: |
           dotnet publish LappgNotch -c Release -r win-${{ matrix.arch }} --self-contained -p:PublishReadyToRun=true -p:DebugType=none -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o pack/LappgNotch
           if ($LASTEXITCODE) { exit 1 }
-          Copy-Item ../LICENSE, README.md pack/LappgNotch
+          Copy-Item ../LICENSE, README.md, README.en.md pack/LappgNotch
           Compress-Archive pack/LappgNotch LappgNotch-$env:VERSION-windows-${{ matrix.arch }}.zip
           Get-Item *.zip | Select-Object Name, Length | Out-String
           Expand-Archive *.zip unpacked
