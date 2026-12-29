@@ -123,6 +123,11 @@ final class AppModel {
     /// Đang kéo tệp gần notch.
     var isDraggingFile = false
 
+    let updates = UpdateModel()
+    /// Mở cửa sổ Cài đặt, nơi có nút cập nhật.
+    @ObservationIgnored var showSettings: (() -> Void)?
+    private static let updateNoticeID = "lappgnotch-update"
+
     private(set) var hud: HUDEvent?
     /// NotchController giữ nguyên giá trị này khi khung đang đóng, để nội dung không đổi giữa chừng.
     var panel = Panel.dashboard
@@ -183,6 +188,17 @@ final class AppModel {
         notifications.isShowing = { [weak self] id in self?.notices.items.contains { $0.id == id } ?? false }
         syncNotifications()
 
+        updates.onFound = { [weak self] release in
+            let notice = SystemNotice(
+                id: Self.updateNoticeID, app: "LappgNotch",
+                title: tr("Có bản \(release.version)", "Version \(release.version) is available"),
+                body: tr("Bấm để xem và cập nhật", "Click to see what's new and update")
+            )
+            self?.notices.add(notice)
+            self?.history.add(.app(notice))
+        }
+        updates.schedule()
+
         sampling = Task { [weak self, sampler] in
             while !Task.isCancelled {
                 let snapshot = await sampler.sample()
@@ -232,6 +248,11 @@ final class AppModel {
     // MARK: Thông báo của app khác
 
     func open(_ notice: SystemNotice) {
+        if notice.id == Self.updateNoticeID {
+            dismissNotice(notice.id)
+            showSettings?()
+            return
+        }
         // Banner còn thì bấm hộ để tới đúng chỗ (đúng cuộc trò chuyện, đúng email); hết rồi thì chỉ mở app.
         if !notifications.open(notice.id), let url = AppLookup.url(named: notice.app) {
             NSWorkspace.shared.openApplication(at: url, configuration: .init())

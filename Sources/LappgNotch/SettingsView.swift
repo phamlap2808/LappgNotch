@@ -16,6 +16,9 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            // Có bản mới thì đưa lên đầu cho dễ thấy.
+            if model.updates.release != nil { UpdateSection(updates: model.updates) }
+
             Section("Claude Code") {
                 LabeledContent(model.isHookInstalled ? tr("Đã kết nối", "Connected") : tr("Chưa kết nối", "Not connected")) {
                     Button(model.isHookInstalled ? tr("Ngắt kết nối", "Disconnect") : tr("Kết nối", "Connect")) {
@@ -152,6 +155,8 @@ struct SettingsView: View {
                     .onChange(of: launchesAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
             }
+
+            if model.updates.release == nil { UpdateSection(updates: model.updates) }
 
             Section {
                 Text(tr("LappgNotch là phần mềm tự do theo GNU GPL v3 trở lên, không kèm bảo hành. Dùng DynamicNotchKit của Kai Azim (MIT).", "LappgNotch is free software under the GNU GPL v3 or later, with no warranty. It uses DynamicNotchKit by Kai Azim (MIT)."))

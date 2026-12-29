@@ -22,8 +22,6 @@ jobs:
       run:
         shell: pwsh
         working-directory: windows
-    env:
-      VERSION: 0.2.0
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,10 +32,11 @@ jobs:
       # Không gộp thành một tệp: hook chạy mỗi lần gọi công cụ nên phải khởi động nhanh.
       - name: Package
         run: |
-          dotnet publish LappgNotch -c Release -r win-${{ matrix.arch }} --self-contained -p:PublishReadyToRun=true -p:DebugType=none -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true -o pack/LappgNotch
+          $version = ([xml](Get-Content LappgNotch/LappgNotch.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          dotnet publish LappgNotch -c Release -r win-${{ matrix.arch }} --self-contained -p:PublishReadyToRun=true -p:DebugType=none -p:ContinuousIntegrationBuild=true -o pack/LappgNotch
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item ../LICENSE, README.md, README.vi.md pack/LappgNotch
-          Compress-Archive pack/LappgNotch LappgNotch-$env:VERSION-windows-${{ matrix.arch }}.zip
+          Compress-Archive pack/LappgNotch LappgNotch-$version-windows-${{ matrix.arch }}.zip
           Get-Item *.zip | Select-Object Name, Length | Out-String
           Expand-Archive *.zip unpacked
       - uses: actions/upload-artifact@v4

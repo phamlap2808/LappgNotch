@@ -74,6 +74,30 @@ jobs:
           if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Error 'English self-test timed out' }
           Get-Content shots/en/report.txt
           if ($app.ExitCode -ne 0) { exit 1 }
+      # Bản giả 0.1.9 tự cập nhật lên bản mới nhất trên GitHub, trong lúc hook vẫn được gọi liên tục.
+      - name: Update from GitHub
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $dir = "$PWD\old app"; $exe = "$dir\LappgNotch.exe"
+          dotnet publish LappgNotch -c Release -p:Version=0.1.9 -o $dir
+          'keep' | Set-Content "$dir\mine.txt"
+          $latest = (Invoke-RestMethod https://api.github.com/repos/phamlap2808/LappgNotch/releases/latest -Headers @{ Authorization = "Bearer ${{ github.token }}" }).tag_name.TrimStart('v')
+          $old = Start-Process $exe -ArgumentList '--update' -PassThru
+          $hooks = 0; $failed = 0; $deadline = (Get-Date).AddMinutes(3)
+          do {
+            $hooks++
+            try { '{"hook_event_name":"Notification","session_id":"u"}' | & $exe --hook | Out-Null; if ($LASTEXITCODE) { $failed++ } } catch { $failed++ }
+            Start-Sleep -Milliseconds 100
+          } until (($old.HasExited -and (Get-Process LappgNotch -ErrorAction SilentlyContinue)) -or (Get-Date) -gt $deadline)
+          Start-Sleep 5
+          $now = (Get-Item $exe).VersionInfo.FileVersion
+          $running = @(Get-Process LappgNotch -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)
+          Write-Host "latest $latest, installed $now, running $($running.Count), old exited $($old.HasExited), hooks $hooks, failed $failed, files $((Get-ChildItem $dir -File).Count)"
+          Get-ChildItem $dir -Directory -Force -Filter .update-* | ForEach-Object Name
+          $ok = $now -eq "$latest.0" -and $running.Count -eq 1 -and $old.HasExited -and (Get-Content "$dir\mine.txt") -eq 'keep'
+          $running | Stop-Process -Force
+          if (-not $ok) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

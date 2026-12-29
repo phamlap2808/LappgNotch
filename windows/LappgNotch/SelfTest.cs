@@ -152,6 +152,13 @@ internal sealed class SelfTest(App app, string folder)
         await Task.Delay(1000);
         Check("thông báo tiếng Anh", app.Model.Alert?.Title == "Claude needs permission", $"{app.Model.Alert?.Title}");
         Shot("alert");
+        app.CloseAlerts();
+        app.TrayMenu!.Show(1500, 1000);
+        await Task.Delay(1000);
+        var items = app.TrayMenu.Items.Cast<System.Windows.Forms.ToolStripItem>().Select(item => item.Text).ToList();
+        Check("menu có mục cập nhật", items.Any(text => text!.StartsWith("Check for updates (version ")), string.Join(" | ", items));
+        Capture("en-menu");
+        app.TrayMenu.Close();
 
         void Shot(string name)
         {

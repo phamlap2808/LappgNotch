@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 LappgNotch contributors
 
+import CryptoKit
 import Foundation
 import Testing
 @testable import LappgCore
@@ -841,5 +842,104 @@ private final class FakeConfigurator: NetworkConfigurator, @unchecked Sendable {
         #expect(scripts.run(.vpnUp("Công ty"), status: status) == [tr("20-fail: mã 3", "20-fail: code 3"), tr("50-slow: quá 1 giây", "50-slow: over 1s")])
         #expect(try String(contentsOf: folder.appending(path: "out.txt"), encoding: .utf8) == "en0 vpn-up Công ty FULL\n")
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "hacked").path))
+    }
+}
+
+@Suite struct UpdaterTests {
+    private func json(_ tag: String, file: String = "LappgNotch-9.0.0-macos-arm64.zip", digest: String? = "sha256:" + String(repeating: "a", count: 64), base: String = AppRelease.repository) throws -> Data {
+        var asset: [String: Any] = ["name": file, "size": 5, "browser_download_url": "\(base)/releases/download/\(tag)/\(file)"]
+        asset["digest"] = digest
+        return try JSONSerialization.data(withJSONObject: ["tag_name": tag, "assets": [asset]])
+    }
+
+    @Test func versionsCompareByNumber() throws {
+        let version = { (text: String) in try #require(AppVersion(text)) }
+        #expect(try version("0.10.0") > version("0.9.9"))
+        #expect(try version("v1.0") == version("1.0.0"))
+        #expect(try version("0.2.0") < version("0.2.1"))
+        for text in ["", "v", "1..2", "1.2-beta", "1.-2.0", "latest"] { #expect(AppVersion(text) == nil) }
+    }
+
+    @Test func onlyAcceptsVerifiableFilesFromThisRepository() throws {
+        let suffix = "-macos-arm64.zip"
+        #expect(try AppRelease(json: json("v9.0.0"), suffix: suffix).asset?.sha256 == String(repeating: "a", count: 64))
+        #expect(try AppRelease(json: json("v9.0.0", digest: nil), suffix: suffix).asset == nil)
+        #expect(try AppRelease(json: json("v9.0.0", base: "https://github.com/someone/else"), suffix: suffix).asset == nil)
+        #expect(try AppRelease(json: json("v9.0.0"), suffix: "-macos-x86_64.zip").asset == nil)
+        #expect(throws: UpdateError.badResponse) { try AppRelease(json: Data("{}".utf8)) }
+    }
+
+    private func run(_ tool: String, _ arguments: String...) throws {
+        let process = Process()
+        process.executableURL = URL(filePath: tool)
+        process.arguments = arguments
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+    }
+
+    /// Một app tối thiểu, ký ad-hoc như bản phát hành.
+    private func makeApp(in folder: URL, version: String, id: String = "com.lappg.updatetest") throws -> URL {
+        let app = folder.appending(path: "LappgNotch.app"), contents = app.appending(path: "Contents")
+        try FileManager.default.createDirectory(at: contents.appending(path: "MacOS"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: contents.appending(path: "MacOS/LappgNotch"))
+        let info = ["CFBundleIdentifier": id, "CFBundleExecutable": "LappgNotch", "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appending(path: "Info.plist"))
+        try run("/usr/bin/codesign", "--force", "--sign", "-", app.path(percentEncoded: false))
+        return app
+    }
+
+    private func pack(_ app: URL) throws -> (URL, AppRelease.Asset) {
+        let archive = app.deletingLastPathComponent().appending(path: "new.zip")
+        try run("/usr/bin/ditto", "-c", "-k", "--keepParent", app.path(percentEncoded: false), archive.path(percentEncoded: false))
+        let data = try Data(contentsOf: archive)
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return (archive, .init(url: archive, size: data.count, sha256: hash))
+    }
+
+    @Test func replacesTheAppOnlyWhenEverythingMatches() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "lappg-update-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let old = try makeApp(in: root.appending(path: "có dấu cách"), version: "1.0.0")
+        let version = try #require(AppVersion("1.1.0"))
+        func expectRefused(_ error: UpdateError, _ archive: URL, _ asset: AppRelease.Asset) {
+            #expect(throws: error) { try Updater.install(archive: archive, asset: asset, version: version, over: old) }
+            #expect(Updater.version(of: old) == AppVersion("1.0.0"))
+        }
+
+        let (good, asset) = try pack(makeApp(in: root.appending(path: "good"), version: "1.1.0"))
+        expectRefused(.corrupted, good, .init(url: good, size: asset.size, sha256: String(repeating: "0", count: 64)))
+        expectRefused(.corrupted, good, .init(url: good, size: asset.size + 1, sha256: asset.sha256))
+        let (otherVersion, a) = try pack(makeApp(in: root.appending(path: "version"), version: "1.2.0"))
+        expectRefused(.invalidApp, otherVersion, a)
+        let (otherApp, b) = try pack(makeApp(in: root.appending(path: "id"), version: "1.1.0", id: "com.other"))
+        expectRefused(.invalidApp, otherApp, b)
+        let tampered = try makeApp(in: root.appending(path: "tampered"), version: "1.1.0")
+        try FileManager.default.removeItem(at: tampered.appending(path: "Contents/MacOS/LappgNotch"))
+        try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/false"), to: tampered.appending(path: "Contents/MacOS/LappgNotch"))
+        let (broken, c) = try pack(tampered)
+        expectRefused(.invalidApp, broken, c)
+
+        try Updater.install(archive: good, asset: asset, version: version, over: old)
+        #expect(Updater.version(of: old) == version)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: old.deletingLastPathComponent().path(percentEncoded: false)) == ["LappgNotch.app"])
+    }
+
+    @Test func refusesPlacesItCannotUpdate() {
+        #expect(throws: UpdateError.translocated) { try Updater.checkLocation(URL(filePath: "/private/var/folders/x/AppTranslocation/1/d/LappgNotch.app")) }
+        #expect(throws: UpdateError.notWritable("/System/Applications/")) { try Updater.checkLocation(URL(filePath: "/System/Applications/Mail.app")) }
+    }
+
+    /// Cập nhật thật từ GitHub, trên một app giả: `LAPPG_UPDATE_LIVE=1 swift test --filter UpdaterTests`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LAPPG_UPDATE_LIVE"] != nil))
+    func updatesFromGitHub() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "lappg-live-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let app = try makeApp(in: root, version: "0.1.9", id: "com.lappg.notch")
+        let release = try await Updater.latest()
+        try await Updater.install(release, over: app)
+        #expect(Updater.version(of: app) == release.version)
+        print("đã cập nhật lên", release.version)
     }
 }

@@ -37,6 +37,7 @@ public partial class App : Application
     internal int? Occupied => occupied;
     internal ToastInterceptor? Toasts => toasts;
     internal NetworkMonitor? Network => network;
+    internal Forms.ContextMenuStrip? TrayMenu => tray?.ContextMenuStrip;
 
     /// <summary>Hiện thông báo của mọi app ở đây thay cho banner của Windows. Mặc định tắt.</summary>
     internal bool ReplacesToasts
@@ -51,7 +52,7 @@ public partial class App : Application
         set { Registry.SetValue(SettingsKey, "ReportsNetwork", value ? 1 : 0, RegistryValueKind.DWord); model.ReportsNetwork = value; }
     }
 
-    /// <summary>Mặc định tắt: đây là lúc duy nhất app tự gửi yêu cầu ra Internet.</summary>
+    /// <summary>Mặc định tắt: khi bật, app gửi yêu cầu ra Internet đều đặn.</summary>
     internal bool ChecksInternet
     {
         get => Registry.GetValue(SettingsKey, "ChecksInternet", 0) is 1;
@@ -108,7 +109,9 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         SyncToasts();
 
-        if (e.Args is ["--shots", var folder]) _ = new SelfTest(this, folder).Run();
+        if (e.Args is ["--shots", var folder]) { _ = new SelfTest(this, folder).Run(); return; }
+        StartUpdateChecks();
+        if (e.Args is ["--update"]) _ = UpdateNow();
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -171,6 +174,7 @@ public partial class App : Application
         menu.Items.Add(scripts);
         menu.Items.Add(Tr("Mở thư mục network.d", "Open the network.d folder"), null, (_, _) => model.Tools.OpenScriptFolder());
         menu.Items.Add(new Forms.ToolStripSeparator());
+        AddUpdateItems(menu);
         menu.Items.Add(LanguageMenu());
         menu.Items.Add(Tr("Thoát LappgNotch", "Quit LappgNotch"), null, (_, _) => Shutdown());
         using var icon = typeof(App).Assembly.GetManifestResourceStream("app.ico")!;

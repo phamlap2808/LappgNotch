@@ -24,6 +24,14 @@ private struct MenuContent: View {
         Toggle(tr("Mở bảng theo dõi", "Keep panel open"), isOn: $model.isPinned)
         Toggle(tr("Luôn hiện ở notch", "Always show in the notch"), isOn: $model.alwaysShowCompact)
         Divider()
+        if let release = model.updates.release {
+            Button(tr("Cập nhật lên bản \(release.version)…", "Update to \(release.version)…"), action: openSettings)
+        } else {
+            Button(tr("Kiểm tra bản mới…", "Check for updates…")) {
+                openSettings()
+                Task { await model.updates.check() }
+            }
+        }
         Button(tr("Cài đặt…", "Settings…"), action: openSettings).keyboardShortcut(",")
         Button(tr("Thoát LappgNotch", "Quit LappgNotch")) { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
@@ -42,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        model.showSettings = { [weak self] in self?.showSettings() }
         model.start()
         notch = NotchController(model: model)
 
