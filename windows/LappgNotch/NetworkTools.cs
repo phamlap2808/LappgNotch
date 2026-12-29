@@ -89,8 +89,10 @@ internal sealed class NetworkTools : INotifyPropertyChanged
         {
             var profiles = Profiles;
             // Tên mạng đang nối có thể bị giấu; danh sách cũ vẫn dùng được cho tới lần quét sau.
-            (vpns, isWifiOn, active, NeedsRestore, var found) = await Task.Run(() => (Try(VpnService.All) ?? [], WifiControl.IsOn,
+            var (vpnsNow, isOnNow, activeNow, needsRestore, found) = await Task.Run(() => (Try(VpnService.All) ?? [], WifiControl.IsOn,
                 profiles.Find(profile => NetworkConfigurator.Read(profile.Card) == profile.Settings)?.Id, NetworkConfigurator.HasCheckpoint, Try(WifiControl.List)));
+            if (IsFake) return;
+            (vpns, isWifiOn, active, NeedsRestore) = (vpnsNow, isOnNow, activeNow, needsRestore);
             if (applying is not null) NeedsRestore = false; // tiến trình phụ đang làm dở, chưa phải hỏng
             networks = found ?? networks;
             if (!IsWifiOn) ShowsWifiList = false;

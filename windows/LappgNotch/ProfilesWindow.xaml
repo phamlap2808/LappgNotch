@@ -28,20 +28,20 @@
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition /></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition Height="42" /><RowDefinition Height="42" /><RowDefinition Height="42" /><RowDefinition Height="Auto" /><RowDefinition Height="42" /></Grid.RowDefinitions>
-        <TextBlock Text="Tên" /><TextBox x:Name="NameBox" Grid.Column="1" VerticalAlignment="Center" />
-        <TextBlock Grid.Row="1" Text="Áp dụng cho" /><ComboBox x:Name="CardBox" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
-        <TextBlock Grid.Row="2" Text="Địa chỉ IP" />
+        <TextBlock Text="Tên" VerticalAlignment="Center" /><TextBox x:Name="NameBox" Grid.Column="1" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="1" Text="Áp dụng cho" VerticalAlignment="Center" /><ComboBox x:Name="CardBox" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+        <TextBlock Grid.Row="2" Text="Địa chỉ IP" VerticalAlignment="Center" />
         <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
           <RadioButton x:Name="Automatic" Content="Tự động (DHCP)" VerticalAlignment="Center" /><RadioButton x:Name="Manual" Content="Tự nhập" Margin="18,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
         <Grid x:Name="ManualRows" Grid.Row="3" Grid.ColumnSpan="2">
           <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition /></Grid.ColumnDefinitions>
           <Grid.RowDefinitions><RowDefinition Height="42" /><RowDefinition Height="42" /><RowDefinition Height="42" /></Grid.RowDefinitions>
-          <TextBlock Text="IP" /><TextBox x:Name="AddressBox" Grid.Column="1" VerticalAlignment="Center" />
-          <TextBlock Grid.Row="1" Text="Subnet mask" /><TextBox x:Name="MaskBox" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" />
-          <TextBlock Grid.Row="2" Text="Router" /><TextBox x:Name="RouterBox" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" />
+          <TextBlock Text="IP" VerticalAlignment="Center" /><TextBox x:Name="AddressBox" Grid.Column="1" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="1" Text="Subnet mask" VerticalAlignment="Center" /><TextBox x:Name="MaskBox" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="2" Text="Router" VerticalAlignment="Center" /><TextBox x:Name="RouterBox" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" />
         </Grid>
-        <TextBlock Grid.Row="4" Text="DNS (IPv4)" /><TextBox x:Name="DnsBox" Grid.Row="4" Grid.Column="1" VerticalAlignment="Center" ToolTip="Để trống là tự động. Nhiều DNS thì cách nhau bằng dấu phẩy." />
+        <TextBlock Grid.Row="4" Text="DNS (IPv4)" VerticalAlignment="Center" /><TextBox x:Name="DnsBox" Grid.Row="4" Grid.Column="1" VerticalAlignment="Center" ToolTip="Để trống là tự động. Nhiều DNS thì cách nhau bằng dấu phẩy." />
       </Grid>
       <DockPanel Margin="0,14,0,0" LastChildFill="False">
         <Button x:Name="Save" DockPanel.Dock="Right" Content="Lưu" IsDefault="True" Margin="8,0,0,0" /><Button x:Name="Cancel" DockPanel.Dock="Right" Content="Huỷ" IsCancel="True" />
