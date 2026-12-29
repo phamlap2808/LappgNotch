@@ -13,6 +13,8 @@ namespace LappgNotch;
 
 internal enum FlyoutKind { Dashboard, Alert, Toast }
 
+internal enum FlyoutTab { Overview, History, Network }
+
 /// <summary>Bảng trượt lên từ thanh tác vụ; cũng dùng cho thông báo.</summary>
 internal partial class FlyoutWindow : Window
 {
@@ -35,12 +37,22 @@ internal partial class FlyoutWindow : Window
         ShowActivated = !isAlert;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = Top = -10000;
-        OverviewTab.Click += (_, _) => ShowHistory(false);
-        HistoryTab.Click += (_, _) => ShowHistory(true);
-        ClearHistory.Click += (_, _) => { model.ClearHistory(); ShowHistory(true); };
+        OverviewTab.Click += (_, _) => ShowTab(FlyoutTab.Overview);
+        HistoryTab.Click += (_, _) => ShowTab(FlyoutTab.History);
+        NetworkTab.Click += (_, _) => ShowTab(FlyoutTab.Network);
+        ClearHistory.Click += (_, _) => { model.ClearHistory(); ShowTab(FlyoutTab.History); };
+        LogIn.Click += (_, _) => { LogInClicked?.Invoke(); Close(); };
+        var tools = model.Tools;
+        WifiSwitch.Click += (_, _) => tools.ToggleWifi(model.Network.Link?.Kind == LinkKind.Wifi);
+        WifiButton.Click += (_, _) => tools.PressWifiButton();
+        OpenLocation.Click += (_, _) => { NetworkTools.OpenLocationSettings(); Close(); };
+        RestoreNetwork.Click += (_, _) => _ = tools.Restore();
+        VpnList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) => { if (Row<VpnRow>(e) is { } row) tools.Toggle(row); }));
+        WifiList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) => { if (Row<WifiRow>(e) is { } row) tools.Join(row); }));
+        ProfileList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) => { if (Row<ProfileRow>(e) is { IsActive: false } row) _ = tools.Apply(row.Profile); }));
         model.PropertyChanged += OnModelChanged;
-        Closed += (_, _) => model.PropertyChanged -= OnModelChanged;
-        ShowHistory(false);
+        Closed += (_, _) => { model.PropertyChanged -= OnModelChanged; if (!isAlert) tools.CloseWifiList(); };
+        ShowTab(FlyoutTab.Overview);
         CloseMessage.Click += (_, _) => Close();
         Message.MouseLeftButtonUp += (_, _) => { MessageClicked?.Invoke(); Close(); };
         Dismiss.Click += (_, _) => Close();
@@ -57,8 +69,11 @@ internal partial class FlyoutWindow : Window
     }
 
     public event Action<Agent>? ConnectClicked;
+    public event Action? LogInClicked;
     public event Action<Origin>? OriginClicked;
     public event Action<HistoryItem>? HistoryClicked;
+
+    private static T? Row<T>(RoutedEventArgs e) where T : class => (e.OriginalSource as FrameworkElement)?.DataContext as T;
 
     private void OpenOrigin(Session? session)
     {
@@ -70,22 +85,28 @@ internal partial class FlyoutWindow : Window
     private void OnHistoryClick(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not Button { DataContext: HistoryItem item } button) return;
-        if (button.Tag is "remove") { ((AppModel)DataContext).Remove(item); ShowHistory(true); return; }
+        if (button.Tag is "remove") { ((AppModel)DataContext).Remove(item); ShowTab(FlyoutTab.History); return; }
         HistoryClicked?.Invoke(item);
         Close();
     }
 
-    /// <summary>Đổi giữa tab tổng quan và tab lịch sử thông báo.</summary>
-    public void ShowHistory(bool isHistory)
+    public void ShowTab(FlyoutTab tab)
     {
         var model = (AppModel)DataContext;
-        // Cùng chiều cao với tab kia để bảng không nhảy khi đổi tab.
-        if (isHistory && OverviewPage.ActualHeight > 0) HistoryPage.Height = Math.Max(OverviewPage.ActualHeight, 300);
+        var isHistory = tab == FlyoutTab.History;
+        // Cùng chiều cao với tab tổng quan để bảng không nhảy khi đổi tab.
+        if (OverviewPage.ActualHeight > 0)
+        {
+            HistoryPage.Height = Math.Max(OverviewPage.ActualHeight, 300);
+            NetworkPage.MinHeight = OverviewPage.ActualHeight;
+        }
         HistoryPage.Visibility = isHistory ? Visibility.Visible : Visibility.Collapsed;
-        OverviewPage.Visibility = isHistory ? Visibility.Collapsed : Visibility.Visible;
+        NetworkPage.Visibility = tab == FlyoutTab.Network ? Visibility.Visible : Visibility.Collapsed;
+        OverviewPage.Visibility = tab == FlyoutTab.Overview ? Visibility.Visible : Visibility.Collapsed;
         ClearHistory.Visibility = isHistory && model.HasHistory ? Visibility.Visible : Visibility.Collapsed;
-        (isHistory ? HistoryTab : OverviewTab).IsChecked = true;
+        (tab switch { FlyoutTab.History => HistoryTab, FlyoutTab.Network => NetworkTab, _ => OverviewTab }).IsChecked = true;
         if (isHistory) model.MarkHistoryRead();
+        if (tab == FlyoutTab.Network && !KeepsOpen) model.Tools.Refresh();
     }
 
     private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

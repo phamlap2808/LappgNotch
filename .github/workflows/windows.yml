@@ -48,6 +48,7 @@ jobs:
         shell: pwsh
         env:
           LAPPG_TEST_CLAUDE: 1
+          LAPPG_TEST_NETWORK: 1
         run: |
           $env:LAPPG_TEST_PLUGIN = "$PWD\Tests\drive_plugin.py"
           $app = Start-Process publish/LappgNotch.exe -ArgumentList '--shots', "$PWD\shots" -PassThru

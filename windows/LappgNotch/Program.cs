@@ -7,7 +7,12 @@ internal static class Program
 {
     /// <summary>Hook chạy sau mỗi lần Claude dùng công cụ, nên phải thoát trước khi nạp WPF.</summary>
     [STAThread]
-    private static int Main(string[] args) => args is [HookInstaller.Argument] ? HookPipe.Forward() : RunApp();
+    private static int Main(string[] args) => args switch
+    {
+        [HookInstaller.Argument] => HookPipe.Forward(),
+        [NetworkConfigurator.ApplyArgument, _] or [NetworkConfigurator.RestoreArgument] => NetworkConfigurator.Run(args),
+        _ => RunApp(),
+    };
 
     private static int RunApp()
     {

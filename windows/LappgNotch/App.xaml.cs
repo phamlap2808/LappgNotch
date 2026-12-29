@@ -28,12 +28,15 @@ public partial class App : Application
     private readonly HermesInstaller hermes = new(HermesInstaller.DefaultHome);
     private bool isChangingHermes;
     private ToastInterceptor? toasts;
+    private NetworkMonitor? network;
+    private DispatcherTimer? networkTimer;
 
     internal AppModel Model => model;
     internal StripWindow? Strip => strip;
     internal FlyoutWindow? Flyout => flyout;
     internal int? Occupied => occupied;
     internal ToastInterceptor? Toasts => toasts;
+    internal NetworkMonitor? Network => network;
 
     /// <summary>Hiện thông báo của mọi app ở đây thay cho banner của Windows. Mặc định tắt.</summary>
     internal bool ReplacesToasts
@@ -41,7 +44,25 @@ public partial class App : Application
         get => Registry.GetValue(SettingsKey, "ReplacesToasts", 0) is 1;
         set { Registry.SetValue(SettingsKey, "ReplacesToasts", value ? 1 : 0, RegistryValueKind.DWord); SyncToasts(); }
     }
-    private const string SettingsKey = @"HKEY_CURRENT_USER\Software\LappgNotch";
+    /// <summary>Báo ở thanh nhỏ khi mất mạng, đổi mạng, bật tắt VPN. Mặc định bật.</summary>
+    internal bool ReportsNetwork
+    {
+        get => Registry.GetValue(SettingsKey, "ReportsNetwork", 1) is not 0;
+        set { Registry.SetValue(SettingsKey, "ReportsNetwork", value ? 1 : 0, RegistryValueKind.DWord); model.ReportsNetwork = value; }
+    }
+
+    /// <summary>Mặc định tắt: đây là lúc duy nhất app tự gửi yêu cầu ra Internet.</summary>
+    internal bool ChecksInternet
+    {
+        get => Registry.GetValue(SettingsKey, "ChecksInternet", 0) is 1;
+        set
+        {
+            Registry.SetValue(SettingsKey, "ChecksInternet", value ? 1 : 0, RegistryValueKind.DWord);
+            if (network is not null) network.ChecksInternet = value;
+        }
+    }
+
+    internal const string SettingsKey = @"HKEY_CURRENT_USER\Software\LappgNotch";
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -55,6 +76,10 @@ public partial class App : Application
         if (model.ConnectionError is null) ReadConnections();
         AddTrayIcon();
         HookPipe.Listen(OnHook, stop.Token);
+        model.ReportsNetwork = ReportsNetwork;
+        model.Tools.AskPassword = ProfilesWindow.AskPassword;
+        model.Tools.Refresh();
+        network = new(ChecksInternet, model.Show, OnNetworkEvent);
         // Theo thanh tác vụ bằng cách hỏi lại đều đặn: nó tự ẩn, đổi cỡ, đổi màn hình mà không báo cho app khác.
         Every(TimeSpan.FromMilliseconds(200), FollowTaskbar);
         Every(TimeSpan.FromSeconds(1.5), ReadButtons);
@@ -71,6 +96,7 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
         stop.Cancel();
         toasts?.Dispose();
+        network?.Dispose();
         tray?.Dispose();
         base.OnExit(e);
     }
@@ -109,6 +135,22 @@ public partial class App : Application
         var replaces = new Forms.ToolStripMenuItem("Thay thông báo của Windows") { Checked = ReplacesToasts, CheckOnClick = true };
         replaces.CheckedChanged += (_, _) => ReplacesToasts = replaces.Checked;
         menu.Items.Add(replaces);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        var reports = new Forms.ToolStripMenuItem("Báo khi mạng đổi") { Checked = ReportsNetwork, CheckOnClick = true };
+        reports.CheckedChanged += (_, _) => ReportsNetwork = reports.Checked;
+        menu.Items.Add(reports);
+        var checks = new Forms.ToolStripMenuItem("Kiểm tra có Internet thật")
+        {
+            Checked = ChecksInternet, CheckOnClick = true, ToolTipText = "Tải một trang nhỏ của Microsoft mỗi 5 phút và mỗi lần đổi mạng",
+        };
+        checks.CheckedChanged += (_, _) => ChecksInternet = checks.Checked;
+        menu.Items.Add(checks);
+        menu.Items.Add("Hồ sơ mạng…", null, (_, _) => OpenProfiles());
+        var scripts = new Forms.ToolStripMenuItem("Chạy lệnh khi mạng đổi") { Checked = model.Tools.RunsScripts, CheckOnClick = true, ToolTipText = "Chạy các tệp .cmd, .bat, .ps1, .exe trong thư mục network.d" };
+        scripts.CheckedChanged += (_, _) => model.Tools.RunsScripts = scripts.Checked;
+        menu.Items.Add(scripts);
+        menu.Items.Add("Mở thư mục network.d", null, (_, _) => model.Tools.OpenScriptFolder());
+        menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Thoát LappgNotch", null, (_, _) => Shutdown());
         using var icon = typeof(App).Assembly.GetManifestResourceStream("app.ico")!;
         tray = new() { Icon = new System.Drawing.Icon(icon, Forms.SystemInformation.SmallIconSize), Text = "LappgNotch", ContextMenuStrip = menu, Visible = true };
@@ -194,6 +236,30 @@ public partial class App : Application
 
     private static void OpenNotificationCenter() =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-actioncenter:") { UseShellExecute = true });
+
+    private ProfilesWindow? profiles;
+
+    internal ProfilesWindow OpenProfiles()
+    {
+        if (profiles is null)
+        {
+            profiles = new(model.Tools);
+            profiles.Closed += (_, _) => profiles = null;
+            profiles.Show();
+        }
+        profiles.Activate();
+        return profiles;
+    }
+
+    /// <summary>Tin về mạng hiện vài giây ở thanh nhỏ; sự cố thì ở lại cho tới khi hết.</summary>
+    private void OnNetworkEvent(NetworkEvent change)
+    {
+        model.Show(change);
+        model.Tools.Refresh();
+        model.Tools.RunScripts(change, model.Network, message => tray?.ShowBalloonTip(5000, "Lệnh khi mạng đổi bị lỗi", message, Forms.ToolTipIcon.Warning));
+        networkTimer?.Stop();
+        networkTimer = new(TimeSpan.FromSeconds(4), DispatcherPriority.Background, (_, _) => { networkTimer?.Stop(); model.Show((NetworkEvent?)null); }, Dispatcher);
+    }
 
     // MARK: Claude và Hermes
 
@@ -327,6 +393,7 @@ public partial class App : Application
         };
         window.OriginClicked += OpenOrigin;
         window.HistoryClicked += OpenHistory;
+        window.LogInClicked += () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(NetworkMonitor.LoginUrl) { UseShellExecute = true });
         window.ConnectClicked += agent => Connect(agent, true);
         flyout = window;
         var anchor = strip is { IsVisible: true } ? strip.Bounds : taskbar.Tray ?? taskbar.Bounds;

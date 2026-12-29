@@ -33,11 +33,18 @@
       <Border Style="{StaticResource Bar}" Margin="0">
         <Border CornerRadius="2.5" VerticalAlignment="Bottom" Background="{Binding MemoryBrush, Mode=OneWay}" Height="{Binding MemoryBar, Mode=OneWay}" />
       </Border>
-      <!-- Bề rộng cố định để thanh không giật khi con số đổi. -->
-      <StackPanel x:Name="Percent" Margin="8,0,0,0" Width="32" VerticalAlignment="Center">
-        <TextBlock Text="{Binding CpuText, Mode=OneWay}" FontWeight="SemiBold" />
-        <TextBlock Style="{StaticResource Subtle}" FontSize="11" Text="CPU" />
-      </StackPanel>
+      <TextBlock Style="{StaticResource Icon}" FontSize="16" Margin="10,0,0,0" Text="{Binding StripNetworkIcon, Mode=OneWay}" Foreground="{Binding StripNetworkBrush, Mode=OneWay}"
+                 Visibility="{Binding HasStripNetwork, Mode=OneWay, Converter={StaticResource Shown}}" />
+      <!-- Mạng có chuyện thì chữ báo mạng thay chỗ phần trăm CPU. -->
+      <Grid x:Name="Percent" Margin="8,0,0,0" VerticalAlignment="Center">
+        <!-- Bề rộng cố định để thanh không giật khi con số đổi. -->
+        <StackPanel Width="32" Visibility="{Binding HasNoStripNetwork, Mode=OneWay, Converter={StaticResource Shown}}">
+          <TextBlock Text="{Binding CpuText, Mode=OneWay}" FontWeight="SemiBold" />
+          <TextBlock Style="{StaticResource Subtle}" FontSize="11" Text="CPU" />
+        </StackPanel>
+        <TextBlock MaxWidth="130" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding StripNetworkText, Mode=OneWay}" Foreground="{Binding StripNetworkBrush, Mode=OneWay}"
+                   Visibility="{Binding HasStripNetwork, Mode=OneWay, Converter={StaticResource Shown}}" />
+      </Grid>
     </StackPanel>
   </Button>
 </Window>

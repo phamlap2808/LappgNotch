@@ -44,6 +44,7 @@ internal static unsafe partial class Native
     [LibraryImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool CloseHandle(nint handle);
     [LibraryImport("kernel32", EntryPoint = "WaitNamedPipeW", StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool WaitNamedPipe(string name, uint timeout);
+    [LibraryImport("iphlpapi")] public static partial int GetBestInterfaceEx(byte* address, out uint index);
     [LibraryImport("gdi32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DeleteObject(nint item);
     [LibraryImport("user32")] public static partial nint GetForegroundWindow();
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetForegroundWindow(nint window);

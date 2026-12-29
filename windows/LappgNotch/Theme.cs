@@ -29,6 +29,7 @@ internal static class Theme
         Set("Track", dark ? 0x2EFFFFFF : 0x21000000);
         Set("Hover", dark ? 0x12FFFFFF : 0x0C000000);
         Set("Button", dark ? 0xFF383838 : 0xFFE4E4E4);
+        Set("SwitchOn", dark ? 0xFF4CC2FF : 0xFF005FB8);
         Set("OnAccent", dark ? 0xFF1B1B1B : 0xFFFFFFFF);
 
         void Set(string key, long argb) => resources[key] = new SolidColorBrush(Color.FromArgb(
