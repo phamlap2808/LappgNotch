@@ -10,6 +10,7 @@ public enum HUDEvent: Equatable, Sendable {
     case pluggedIn(battery: Double)
     case unplugged(battery: Double)
     case lowBattery(battery: Double)
+    case network(NetworkEvent)
 }
 
 /// Mức kế tiếp khi bấm phím: làm tròn về nấc gần nhất rồi đi một nấc.

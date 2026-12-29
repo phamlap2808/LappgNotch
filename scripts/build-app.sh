@@ -18,6 +18,7 @@ cp LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
 if [[ -z "${SIGN_IDENTITY:-}" ]]; then
     SIGN_IDENTITY="$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')"
 fi
-codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$app"
+# Quyền vị trí: macOS chỉ cho xem tên Wi-Fi khi có nó.
+codesign --force --options runtime --entitlements Resources/LappgNotch.entitlements --sign "${SIGN_IDENTITY:--}" "$app"
 codesign --verify --strict "$app"
 echo "Đã tạo $app"

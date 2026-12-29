@@ -7,6 +7,8 @@ Giao diện notch dùng [DynamicNotchKit](https://github.com/MrKai77/DynamicNotc
 
 Ảnh trong trang này dựng từ chính giao diện của app với dữ liệu mẫu.
 
+Có cả [bản cho Windows 11](#bản-windows-11).
+
 Yêu cầu: macOS 14 trở lên, Xcode có Swift 6. Trên máy không có notch, bảng và thông báo hiện dạng khung nổi (chưa thử trên máy thật).
 
 ## Cài đặt
@@ -37,6 +39,29 @@ Script ký bằng chứng chỉ Apple Development nếu có, nếu không thì k
 <img src="docs/images/settings.png" width="460" alt="Toàn bộ mục trong cửa sổ Cài đặt">
 
 </details>
+
+## Mạng
+
+<img src="docs/images/network.png" width="760" alt="Tab Mạng: Wi-Fi có Internet, công tắc Wi-Fi và VPN, hồ sơ mạng, tốc độ tải xuống và tải lên, địa chỉ IP, router, DNS">
+
+- Mở tab **Mạng**, hoặc bấm vào biểu tượng mạng bên trái notch, để xem cổng đang dùng, VPN, tốc độ, IP, router và DNS.
+- Notch báo khi mất mạng, đổi giữa Wi-Fi và mạng dây, bật hoặc tắt VPN. Mất mạng thì có biểu tượng đỏ ở notch cho tới khi nối lại.
+
+<img src="docs/images/network-hud.png" width="760" alt="Notch báo mất mạng, đổi sang Wi-Fi, Wi-Fi cần đăng nhập, không có Internet, bật VPN, và biểu tượng đỏ khi đang mất mạng">
+
+- Bật **Kiểm tra có Internet thật không** trong Cài đặt để biết thêm khi Wi-Fi đòi đăng nhập hoặc không ra được Internet. Mặc định tắt, vì khi bật app tải một trang nhỏ từ `captive.apple.com` mỗi 5 phút và mỗi lần đổi mạng (khoảng 20 giây một lần khi mạng có vấn đề).
+
+<img src="docs/images/network-states.png" width="760" alt="Tab Mạng khi Wi-Fi đòi đăng nhập, có nút Đăng nhập, và khi mất mạng">
+
+- **VPN:** công tắc cho mọi VPN có trong Cài đặt hệ thống, kể cả của app khác như Tailscale.
+- **Wi-Fi:** bật, tắt, quét và chọn mạng. macOS chỉ cho xem tên Wi-Fi khi app có quyền Vị trí; app hỏi quyền này khi bạn bấm **Chọn mạng** lần đầu và không đọc vị trí. Mật khẩu đưa thẳng cho macOS, app không lưu.
+
+<img src="docs/images/network-wifi.png" width="760" alt="Danh sách Wi-Fi: mạng đang dùng, mạng đã lưu, mạng mở và mạng có khoá">
+
+- **Hồ sơ mạng:** tạo trong Cài đặt để đổi nhanh IP và DNS, ví dụ giữa nhà và công ty. App lưu cấu hình cũ trước khi đổi, thử lại Internet bằng `captive.apple.com`, và tự trả lại như cũ nếu mất mạng hoặc app bị tắt giữa chừng.
+- **Chạy lệnh khi mạng đổi** (mặc định tắt): chạy lần lượt các tệp thực thi trong `~/Library/Application Support/LappgNotch/network.d`, mỗi tệp tối đa 30 giây. Tham số 1 là cổng, tham số 2 là `up`, `down`, `vpn-up`, `vpn-down` hoặc `connectivity-change`; biến môi trường có `CONNECTIVITY_STATE`, `DEVICE_IP_IFACE`, `IP4_ADDRESS`, `IP4_GATEWAY`, `CONNECTION_ID`. Tệp mà người khác sửa được thì không chạy.
+
+<img src="docs/images/network-profiles.png" width="760" alt="Cài đặt: danh sách hồ sơ mạng, chạy lệnh khi mạng đổi, và cửa sổ sửa hồ sơ với IP, router, DNS">
 
 ## HUD
 
@@ -125,6 +150,14 @@ Giới hạn:
 - Claude Code hay Hermes chạy trong container trên máy đó không thấy được hook. Hermes chỉ hỗ trợ profile mặc định.
 - `LocalForward` khai trong `~/.ssh/config` cho máy đó cũng được kết nối này mở.
 
+## Bản Windows 11
+
+<img src="docs/images/windows.png" width="760" alt="Bản Windows: bảng Tổng quan, lịch sử thông báo và tab Mạng mở từ thanh tác vụ">
+
+Thanh nhỏ trên thanh tác vụ hiện CPU, GPU, RAM và tiến độ của Claude Code, Hermes; bấm vào để mở bảng. Bản này cũng có lịch sử thông báo của mọi app và tab Mạng với VPN, Wi-Fi, hồ sơ mạng. Đây là bản thử, xem cách cài và giới hạn ở [windows/README.md](windows/README.md).
+
+Bản tải sẵn cho macOS và Windows có ở [Releases](https://github.com/phamlap2808/LappgNotch/releases). Bản 0.1.0 chưa có phần mạng; muốn dùng thì build từ mã nguồn.
+
 ## Quyền cho Focus
 
 macOS không có API công khai cho biết tên Focus. App đọc `~/Library/DoNotDisturb/DB`, và macOS đòi **Full Disk Access** cho việc này. Đây là quyền rộng và không bắt buộc: không cấp thì biểu tượng Focus kèm dấu "?", mọi phần khác vẫn chạy.
@@ -166,3 +199,5 @@ LAPPG_SSH_HOST=my-vm LAPPG_SSH_SECONDS=30 swift test --filter RemoteLiveTests
 [GNU GPL v3](LICENSE) trở lên. Thành phần bên thứ ba: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Khay tệp, điều khiển nhạc, thay HUD và ẩn khi toàn màn hình lấy ý tưởng từ [boring.notch](https://github.com/TheBoredTeam/boring.notch) (GPL v3).
+
+Phần mạng lấy ý tưởng từ [NetworkManager](https://github.com/NetworkManager/NetworkManager) (cổng chính, mức kết nối, sự kiện khi mạng đổi); mã viết riêng, không dùng mã của dự án đó.

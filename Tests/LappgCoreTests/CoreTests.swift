@@ -629,3 +629,217 @@ struct RemoteLiveTests {
         #expect(history.unreadCount == 0 && history.entries.isEmpty)
     }
 }
+
+@Suite struct NetworkTests {
+    private static var wifi: [String: Any] { [
+        "InterfaceName": "en0", "Addresses": ["192.168.1.20"], "Router": "192.168.1.1",
+    ] }
+    private static let kinds: [String: NetworkLink.Kind] = ["en0": .wifi, "en7": .ethernet]
+
+    private static func store(primary: String?, _ extra: [String: [String: Any]] = [:]) -> [String: [String: Any]] {
+        var store = extra
+        if let primary { store["State:/Network/Global/IPv4"] = ["PrimaryInterface": primary] }
+        return store
+    }
+
+    @Test func splitTunnelVPNKeepsWiFiAsPrimary() {
+        let status = NetworkStatus(store: Self.store(primary: "en0", [
+            "State:/Network/Service/A/IPv4": Self.wifi,
+            "State:/Network/Service/B/IPv4": ["InterfaceName": "utun4", "Addresses": ["100.64.0.2"]],
+            "Setup:/Network/Service/B": ["UserDefinedName": "Tailscale"],
+            // Đường hầm nội bộ của macOS, không phải VPN.
+            "State:/Network/Service/D/IPv6": ["InterfaceName": "utun0", "Addresses": ["fe80::1"]],
+        ]), kinds: Self.kinds)
+        #expect(status.link == NetworkLink(interface: "en0", kind: .wifi, address: "192.168.1.20", router: "192.168.1.1"))
+        #expect(status.vpns == [VPNLink(name: "Tailscale", interface: "utun4", carriesAllTraffic: false)])
+        #expect(status.connectivity == .unknown)
+    }
+
+    @Test func fullTunnelVPNFindsTheRealLinkBelowInServiceOrder() {
+        let status = NetworkStatus(store: Self.store(primary: "utun4", [
+            "State:/Network/Service/A/IPv4": Self.wifi,
+            "State:/Network/Service/C/IPv4": ["InterfaceName": "en7", "Addresses": ["10.0.0.5"], "Router": "10.0.0.1"],
+            "State:/Network/Service/B/IPv4": ["InterfaceName": "utun4", "Router": "10.8.0.1"],
+            "Setup:/Network/Global/IPv4": ["ServiceOrder": ["B", "C", "A"]],
+        ]), kinds: Self.kinds)
+        #expect(status.link?.interface == "en7")
+        #expect(status.link?.kind == .ethernet)
+        #expect(status.vpns == [VPNLink(name: "VPN", interface: "utun4", carriesAllTraffic: true)])
+    }
+
+    @Test func handlesIPv6OnlyAndNoNetwork() {
+        let status = NetworkStatus(store: [
+            "State:/Network/Global/IPv6": ["PrimaryInterface": "en0"],
+            "State:/Network/Service/A/IPv6": ["InterfaceName": "en0", "Addresses": ["2001:db8::2"], "Router": "fe80::1"],
+        ], kinds: Self.kinds)
+        #expect(status.link?.address == "2001:db8::2")
+        // Còn địa chỉ mà không có đường ra thì vẫn là mất mạng.
+        let offline = NetworkStatus(store: ["State:/Network/Service/A/IPv4": Self.wifi], kinds: Self.kinds)
+        #expect(offline.link == nil)
+        #expect(offline.connectivity == .none)
+    }
+
+    @Test func tellsInternetFromLoginPage() {
+        let success = "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"
+        #expect(ConnectivityProbe.evaluate(status: 200, body: success) == .full)
+        #expect(ConnectivityProbe.evaluate(status: 200, body: "<html>Success! Mời đăng nhập</html>") == .portal)
+        #expect(ConnectivityProbe.evaluate(status: 302, body: "") == .portal)
+        #expect(ConnectivityProbe.evaluate(status: 511, body: "") == .portal)
+        #expect(ConnectivityProbe.evaluate(status: 502, body: "") == .limited)
+    }
+
+    @Test func reportsOneEventPerSettledChange() {
+        func status(_ interface: String?, _ connectivity: Connectivity, vpn: String? = nil) -> NetworkStatus {
+            var status = NetworkStatus(link: interface.map { NetworkLink(interface: $0, kind: Self.kinds[$0] ?? .other) })
+            status.connectivity = connectivity
+            status.vpns = vpn.map { [VPNLink(name: $0, interface: "utun4", carriesAllTraffic: false)] } ?? []
+            return status
+        }
+        var filter = NetworkEventFilter()
+        let events = [
+            status("en0", .unknown), // mẫu đầu chỉ làm mốc
+            status("en0", .full), status("en0", .full, vpn: "Tailscale"), status("en0", .limited, vpn: "Tailscale"),
+            status("en0", .full, vpn: "Tailscale"), status("en0", .full), status("en7", .full),
+            status(nil, .none), status(nil, .none), status("en0", .portal), status("en0", .full),
+        ].map { filter.event(for: $0) }
+        #expect(events == [
+            nil, nil, .vpnUp("Tailscale"), .noInternet, .online, .vpnDown("Tailscale"), .connected(.ethernet),
+            .disconnected, nil, .needsLogin, .online,
+        ])
+    }
+}
+
+private final class FakeConfigurator: NetworkConfigurator, @unchecked Sendable {
+    var current = NetworkSettings()
+    var history: [NetworkSettings] = []
+    var fails = false
+
+    func settings(of _: String) throws -> NetworkSettings { current }
+    func apply(_ settings: NetworkSettings, to _: String) throws {
+        history.append(settings)
+        current = settings
+        if fails { fails = false; throw NetworkProfileError.failed("x") }
+    }
+}
+
+@Suite struct NetworkProfileTests {
+    private let checkpoint = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    private let office = NetworkProfile(name: "Công ty", service: "Wi-Fi", settings: .init(
+        manual: .init(address: "10.0.0.5", mask: "255.255.255.0", router: "10.0.0.1"), dns: ["10.0.0.2"]
+    ))
+
+    private func switcher(_ configurator: FakeConfigurator, _ check: @escaping @Sendable () -> Connectivity) -> NetworkProfileSwitcher {
+        NetworkProfileSwitcher(configurator: configurator, checkpointURL: checkpoint, check: { check() }, wait: {})
+    }
+
+    @Test func validatesAddresses() {
+        #expect(office.settings.problem == nil)
+        #expect(NetworkSettings(dns: ["1.1.1.1", "2606:4700:4700::1111"]).problem == nil)
+        #expect(NetworkSettings(dns: ["1.1.1"]).problem != nil)
+        #expect(NetworkSettings(dns: ["-empty"]).problem != nil)
+        #expect(NetworkSettings(manual: office.settings.manual).problem != nil)
+        #expect(NetworkSettings.isMask("255.255.254.0"))
+        #expect(!NetworkSettings.isMask("255.0.255.0"))
+        #expect(!NetworkSettings.isMask("0.0.0.0"))
+    }
+
+    @Test func runsOnlyNeededCommands() {
+        let automatic = NetworkSettings()
+        #expect(automatic.commands(from: automatic, service: "Wi-Fi").isEmpty)
+        #expect(NetworkSettings(dns: ["1.1.1.1"]).commands(from: automatic, service: "Wi-Fi") == [["-setdnsservers", "Wi-Fi", "1.1.1.1"]])
+        #expect(automatic.commands(from: office.settings, service: "Wi-Fi") == [["-setdhcp", "Wi-Fi"], ["-setdnsservers", "Wi-Fi", "empty"]])
+        #expect(office.settings.commands(from: automatic, service: "Wi-Fi").first == ["-setmanual", "Wi-Fi", "10.0.0.5", "255.255.255.0", "10.0.0.1"])
+    }
+
+    @Test func refusesSettingsItCannotRestore() throws {
+        #expect(throws: NetworkProfileError.self) { try SystemNetworkConfigurator.parse(ipv4: ["ConfigMethod": "BOOTP"], dns: [:], name: "x") }
+        #expect(throws: NetworkProfileError.self) {
+            try SystemNetworkConfigurator.parse(ipv4: ["ConfigMethod": "DHCP", "DHCPClientID": "a"], dns: [:], name: "x")
+        }
+        #expect(throws: NetworkProfileError.self) {
+            try SystemNetworkConfigurator.parse(ipv4: ["ConfigMethod": "Manual", "Addresses": ["1.1.1.1", "2.2.2.2"]], dns: [:], name: "x")
+        }
+        #expect(try SystemNetworkConfigurator.parse(ipv4: ["ConfigMethod": "DHCP"], dns: ["ServerAddresses": ["8.8.8.8"]], name: "x") == .init(dns: ["8.8.8.8"]))
+    }
+
+    @Test func keepsWorkingProfileAndRollsBackBrokenOne() async throws {
+        let good = FakeConfigurator()
+        try await switcher(good) { .full }.apply(office)
+        #expect(good.current == office.settings)
+        #expect(!FileManager.default.fileExists(atPath: checkpoint.path))
+
+        let bad = FakeConfigurator()
+        await #expect(throws: NetworkProfileError.rolledBack) {
+            try await switcher(bad) { bad.current.manual == nil ? .full : .limited }.apply(office)
+        }
+        #expect(bad.current == NetworkSettings())
+        #expect(!FileManager.default.fileExists(atPath: checkpoint.path))
+
+        let half = FakeConfigurator()
+        half.fails = true // lệnh báo lỗi sau khi đã đổi
+        await #expect(throws: NetworkProfileError.failed("x")) { try await switcher(half) { .full }.apply(office) }
+        #expect(half.current == NetworkSettings())
+    }
+
+    @Test func offlineBeforehandOnlyNeedsALink() {
+        #expect(NetworkProfileSwitcher.isAsGood(.limited, as: .limited))
+        #expect(!NetworkProfileSwitcher.isAsGood(.limited, as: .full))
+        #expect(!NetworkProfileSwitcher.isAsGood(.none, as: .limited))
+    }
+
+    @Test func restoresAfterACrash() throws {
+        let configurator = FakeConfigurator()
+        configurator.current = office.settings
+        try JSONEncoder().encode(NetworkCheckpoint(service: "Wi-Fi", settings: .init(dns: ["9.9.9.9"]))).write(to: checkpoint)
+        #expect(try switcher(configurator) { .full }.restoreInterrupted())
+        #expect(configurator.current == .init(dns: ["9.9.9.9"]))
+        #expect(try !switcher(configurator) { .full }.restoreInterrupted())
+    }
+
+    @Test func readsRealServices() throws {
+        for service in SystemNetworkConfigurator.services() { _ = try? SystemNetworkConfigurator().settings(of: service) }
+        _ = VPNService.all()
+    }
+}
+
+@Suite struct NetworkControlTests {
+    @Test func readsTailscaleState() {
+        #expect(VPNService.tailscaleState(Data(#"{"BackendState":"Running"}"#.utf8)) == .on)
+        #expect(VPNService.tailscaleState(Data(#"{"BackendState":"Stopped"}"#.utf8)) == .off)
+        #expect(VPNService.tailscaleState(Data("x".utf8)) == .off)
+    }
+
+    @Test func mergesAccessPoints() {
+        func network(_ name: String, _ signal: Int, known: Bool = false) -> WiFiNetwork {
+            WiFiNetwork(name: name, signal: signal, security: .password, isKnown: known)
+        }
+        let merged = WiFiNetwork.merged([network("B", -40), network("A", -80, known: true), network("B", -70), network("C", -50)])
+        #expect(merged.map(\.name) == ["A", "B", "C"])
+        #expect(merged[1].signal == -40)
+        #expect(network("x", -30).strength == 1)
+        #expect(network("x", -95).strength == 0)
+    }
+
+    @Test func runsPrivateScriptsWithNetworkManagerArguments() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let scripts = NetworkScripts(folder: folder, timeout: 1)
+        try scripts.createFolder()
+        func write(_ name: String, _ body: String, mode: Int) throws {
+            let url = folder.appending(path: name)
+            try Data("#!/bin/sh\n\(body)\n".utf8).write(to: url)
+            try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
+        }
+        try write("10-log", "echo \"$1 $2 $CONNECTION_ID $CONNECTIVITY_STATE\" > out.txt", mode: 0o700)
+        try write("20-fail", "exit 3", mode: 0o755)
+        try write("30-shared", "touch hacked", mode: 0o777)
+        try write("40-plain", "touch hacked", mode: 0o600)
+        try write("50-slow", "exec sleep 20", mode: 0o700)
+        try FileManager.default.createSymbolicLink(at: folder.appending(path: "60-link"), withDestinationURL: folder.appending(path: "10-log"))
+        var status = NetworkStatus(link: NetworkLink(interface: "en0", kind: .wifi))
+        status.connectivity = .full
+        #expect(scripts.run(.vpnUp("Công ty"), status: status) == ["20-fail: mã 3", "50-slow: quá 1 giây"])
+        #expect(try String(contentsOf: folder.appending(path: "out.txt"), encoding: .utf8) == "en0 vpn-up Công ty FULL\n")
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "hacked").path))
+    }
+}

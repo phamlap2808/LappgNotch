@@ -75,28 +75,30 @@ extension Agent {
 }
 
 extension HUDEvent {
-    /// Tắt tiếng thì coi như mức 0, giống HUD của macOS.
-    var level: Double {
+    /// Tắt tiếng thì coi như mức 0, giống HUD của macOS. Sự kiện mạng không có mức.
+    var level: Double? {
         switch self {
         case let .volume(level, isMuted): isMuted ? 0 : level
         case let .brightness(level): level
         case let .pluggedIn(battery), let .unplugged(battery), let .lowBattery(battery): battery
+        case .network: nil
         }
     }
 
     var symbol: String {
         switch self {
         case .volume:
-            switch level {
+            switch level ?? 0 {
             case 0: "speaker.slash.fill"
             case ..<0.34: "speaker.wave.1.fill"
             case ..<0.67: "speaker.wave.2.fill"
             default: "speaker.wave.3.fill"
             }
-        case .brightness: level < 0.5 ? "sun.min.fill" : "sun.max.fill"
+        case .brightness: (level ?? 0) < 0.5 ? "sun.min.fill" : "sun.max.fill"
         case .pluggedIn: "powerplug.fill"
         case .unplugged: "battery.75percent"
         case .lowBattery: "battery.25percent"
+        case let .network(event): event.symbol
         }
     }
 
@@ -107,6 +109,7 @@ extension HUDEvent {
         case .pluggedIn: "Đã cắm điện"
         case .unplugged: "Đang dùng pin"
         case .lowBattery: "Pin yếu"
+        case let .network(event): event.label
         }
     }
 
@@ -116,6 +119,7 @@ extension HUDEvent {
         case .brightness: Color(red: 1.00, green: 0.84, blue: 0.40)
         case .pluggedIn: .green
         case .lowBattery: .red
+        case let .network(event): event.color
         }
     }
 
@@ -123,7 +127,7 @@ extension HUDEvent {
     var showsBar: Bool {
         switch self {
         case .volume, .brightness: true
-        case .pluggedIn, .unplugged, .lowBattery: false
+        case .pluggedIn, .unplugged, .lowBattery, .network: false
         }
     }
 }

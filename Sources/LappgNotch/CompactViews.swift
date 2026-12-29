@@ -18,9 +18,12 @@ struct CompactLeadingView: View {
                 HStack(spacing: 6) {
                     MiniMeters(snapshot: model.snapshot)
                     Text(Format.percent(model.snapshot.cpu)).monospacedDigit()
+                    if model.network.hasProblem {
+                        Image(systemName: model.network.symbol).foregroundStyle(model.network.color)
+                    }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("CPU \(Format.percent(model.snapshot.cpu))")
+                .accessibilityLabel("CPU \(Format.percent(model.snapshot.cpu))" + (model.network.problem.map { ", \($0)" } ?? ""))
             }
         }
         .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -36,12 +39,17 @@ struct CompactTrailingView: View {
         Group {
             if let hud = model.hud {
                 HStack(spacing: 6) {
-                    if hud.showsBar { LevelBar(level: hud.level, color: hud.color).frame(width: 52) }
-                    Text(Format.percent(hud.level)).monospacedDigit().foregroundStyle(hud.color)
-                        .frame(width: 36, alignment: .trailing) // vừa "100%", để mép notch không giật
+                    if hud.showsBar { LevelBar(level: hud.level ?? 0, color: hud.color).frame(width: 52) }
+                    if let level = hud.level {
+                        Text(Format.percent(level)).monospacedDigit().foregroundStyle(hud.color)
+                            .frame(width: 36, alignment: .trailing) // vừa "100%", để mép notch không giật
+                    } else {
+                        Text(hud.label).foregroundStyle(hud.color).lineLimit(1).truncationMode(.tail)
+                            .frame(maxWidth: 130).fixedSize()
+                    }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Format.percent(hud.level))
+                .accessibilityLabel(hud.level.map(Format.percent) ?? hud.label)
             } else if let session = model.sessions.first, session.state != .idle {
                 HStack(spacing: 8) {
                     sessionStatus(session)

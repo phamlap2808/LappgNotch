@@ -4,7 +4,7 @@
 import LappgCore
 import SwiftUI
 
-/// Hai tab ở đầu bảng.
+/// Các tab ở đầu bảng.
 struct DashboardTabs: View {
     @Bindable var model: AppModel
 
@@ -12,6 +12,7 @@ struct DashboardTabs: View {
         HStack(spacing: 6) {
             tab(.overview, "Tổng quan", "gauge.with.dots.needle.50percent")
             tab(.history, "Thông báo", "bell.fill", badge: model.history.unreadCount)
+            tab(.network, "Mạng", "network")
             Spacer()
             if model.tab == .history, !model.history.entries.isEmpty {
                 Button("Xoá hết") { model.clearHistory() }

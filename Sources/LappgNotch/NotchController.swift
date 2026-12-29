@@ -163,7 +163,11 @@ final class NotchController {
                     }
                 }
                 applied = target
-                if target != .expanded { model.tab = .overview } // lần mở sau lại bắt đầu từ tổng quan
+                if target != .expanded {
+                    // Lần mở sau lại bắt đầu từ tổng quan.
+                    model.tab = .overview
+                    model.networkTools.showsWiFiList = false
+                }
             }
             self?.transition = nil
         }

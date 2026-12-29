@@ -14,7 +14,7 @@ enum Panel: Equatable {
     case hud
 }
 
-enum DashboardTab { case overview, history }
+enum DashboardTab { case overview, history, network }
 
 @MainActor @Observable
 final class AppModel {
@@ -22,6 +22,9 @@ final class AppModel {
     private(set) var cpuHistory: [Double] = []
     private(set) var gpuHistory: [Double] = []
     private(set) var memoryHistory: [Double] = []
+    private(set) var downHistory: [Double] = []
+    private(set) var upHistory: [Double] = []
+    private(set) var network = NetworkStatus()
     private(set) var focus: FocusStatus = .unavailable
     private(set) var sessions: [ClaudeSession] = []
     private(set) var alerts: [ClaudeAlert] = []
@@ -70,6 +73,17 @@ final class AppModel {
         didSet { UserDefaults.standard.set(showsPowerHUD, forKey: "showsPowerHUD") }
     }
 
+    var showsNetworkHUD = AppModel.preference("showsNetworkHUD", default: true) {
+        didSet { UserDefaults.standard.set(showsNetworkHUD, forKey: "showsNetworkHUD") }
+    }
+    /// Mặc định tắt: đây là lúc duy nhất app tự gửi yêu cầu ra Internet.
+    var checksInternet = AppModel.preference("checksInternet", default: false) {
+        didSet {
+            UserDefaults.standard.set(checksInternet, forKey: "checksInternet")
+            networkMonitor?.checksInternet = checksInternet
+        }
+    }
+
     /// Chặn phím âm lượng, độ sáng để HUD của macOS không hiện. Mặc định tắt vì cần quyền Accessibility.
     var replacesSystemHUD = AppModel.preference("replacesSystemHUD", default: false) {
         didSet {
@@ -102,6 +116,7 @@ final class AppModel {
     }
 
     let music = MusicMonitor()
+    let networkTools = NetworkTools()
     private(set) var shelf = Shelf(
         bookmarks: UserDefaults.standard.array(forKey: "shelfBookmarks") as? [Data] ?? []
     )
@@ -122,6 +137,7 @@ final class AppModel {
     private var tunnels: [RemoteHost.ID: (server: HookServer, tunnel: RemoteTunnel)] = [:]
     private var sampling: Task<Void, Never>?
     private var hudMonitor: HUDMonitor?
+    private var networkMonitor: NetworkMonitor?
     private var hudTimer: Task<Void, Never>?
     private let mediaKeys = MediaKeyInterceptor()
     private let notifications = NotificationInterceptor()
@@ -147,6 +163,17 @@ final class AppModel {
 
         hudMonitor = HUDMonitor { [weak self] event in self?.show(event) }
         mediaKeys.monitor = hudMonitor
+        let monitor = NetworkMonitor(checksInternet: checksInternet) { [weak self] status in
+            self?.network = status
+            self?.networkTools.refresh()
+        } onEvent: { [weak self] event in
+            guard let self else { return }
+            show(.network(event))
+            networkTools.runScripts(for: event, status: network)
+        }
+        networkMonitor = monitor
+        network = monitor.status
+        networkTools.start()
         syncMediaKeys()
         music.start()
         notifications.onNotice = { [weak self] notice in
@@ -180,9 +207,14 @@ final class AppModel {
         if let cpu = new.cpu { cpuHistory = (cpuHistory + [cpu]).suffix(HistoryBars.capacity) }
         if let gpu = new.gpu { gpuHistory = (gpuHistory + [gpu]).suffix(HistoryBars.capacity) }
         if let memory = new.memory { memoryHistory = (memoryHistory + [memory.fraction]).suffix(HistoryBars.capacity) }
+        if let rate = new.network {
+            downHistory = (downHistory + [rate.downBytesPerSecond]).suffix(HistoryBars.capacity)
+            upHistory = (upHistory + [rate.upBytesPerSecond]).suffix(HistoryBars.capacity)
+        }
         if focus != newFocus { focus = newFocus }
         store.prune()
         updateSessions()
+        if tab == .network { networkTools.refresh() }
         syncMediaKeys() // quyền có thể vừa được cấp hoặc thu hồi
         syncNotifications()
     }
@@ -220,6 +252,11 @@ final class AppModel {
 
     func dismissNotice(_ id: SystemNotice.ID) { notices.remove(id) }
 
+    // MARK: Mạng
+
+    /// Mở một trang HTTP để mạng chuyển hướng sang trang đăng nhập của nó.
+    func openLoginPage() { NSWorkspace.shared.open(URL(string: "http://captive.apple.com")!) }
+
     // MARK: Khay tệp
 
     func addToShelf(_ urls: [URL]) { shelf.add(urls); saveShelf() }
@@ -236,6 +273,8 @@ final class AppModel {
         case .brightness: (showsBrightnessHUD, 1.5)
         case .pluggedIn, .unplugged: (showsPowerHUD, 3.0)
         case .lowBattery: (showsPowerHUD, 6.0)
+        case .network(.disconnected), .network(.needsLogin), .network(.noInternet): (showsNetworkHUD, 5.0)
+        case .network: (showsNetworkHUD, 2.5)
         }
         guard isEnabled else { return }
         hud = event

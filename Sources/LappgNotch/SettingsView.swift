@@ -102,6 +102,15 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
+            Section("Mạng") {
+                Toggle("Báo khi đổi mạng, mất mạng, bật tắt VPN", isOn: $model.showsNetworkHUD)
+                Toggle("Kiểm tra có Internet thật không", isOn: $model.checksInternet)
+                Text("Khi bật, app tải một trang nhỏ từ captive.apple.com mỗi 5 phút và mỗi lần đổi mạng, để biết Wi-Fi có ra được Internet hay đang đòi đăng nhập. Lúc mạng có vấn đề thì thử lại dày hơn, khoảng 20 giây một lần.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            NetworkProfilesSection(tools: model.networkTools)
+
             Section("Bảng ở notch") {
                 Toggle("Khay tệp (kéo tệp vào notch)", isOn: $model.usesShelf)
                 Toggle("Điều khiển nhạc (Music, Spotify)", isOn: $model.showsMusic)

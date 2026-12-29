@@ -11,6 +11,17 @@
 	<key>CFBundleDevelopmentRegion</key><string>vi</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
+	<!-- Trang đăng nhập của Wi-Fi công cộng chỉ lộ ra qua HTTP. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>captive.apple.com</key>
+			<dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+		</dict>
+	</dict>
+	<key>NSLocationUsageDescription</key><string>macOS chỉ cho xem tên Wi-Fi khi app có quyền Vị trí. LappgNotch không đọc vị trí của bạn.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>macOS chỉ cho xem tên Wi-Fi khi app có quyền Vị trí. LappgNotch không đọc vị trí của bạn.</string>
 	<key>NSHumanReadableCopyright</key><string>© 2026 LappgNotch contributors. GPL-3.0-or-later.</string>
 </dict>
 </plist>

@@ -58,10 +58,10 @@ private struct DashboardView: View {
     var body: some View {
         VStack(spacing: 16) {
             DashboardTabs(model: model)
-            if model.tab == .history, !model.isDraggingFile {
-                HistoryView(model: model)
-            } else {
-                overview
+            switch model.isDraggingFile ? .overview : model.tab {
+            case .overview: overview
+            case .history: HistoryView(model: model)
+            case .network: NetworkView(model: model)
             }
         }
         .padding(.top, 6)
@@ -119,13 +119,27 @@ private struct StatusStrip: View {
     }
 
     private var network: some View {
-        HStack(spacing: 8) {
-            rate("arrow.down", model.snapshot.network?.downBytesPerSecond)
-            rate("arrow.up", model.snapshot.network?.upBytesPerSecond)
+        Button { model.tab = .network } label: {
+            HStack(spacing: 8) {
+                HStack(spacing: 3) {
+                    Image(systemName: model.network.symbol)
+                    if !model.network.vpns.isEmpty { Image(systemName: "lock.fill").font(.system(size: 8, weight: .bold)) }
+                }
+                .foregroundStyle(model.network.hasProblem ? model.network.color : .secondary)
+                if let problem = model.network.problem {
+                    Text(problem).foregroundStyle(model.network.color)
+                } else {
+                    rate("arrow.down", model.snapshot.network?.downBytesPerSecond)
+                    rate("arrow.up", model.snapshot.network?.upBytesPerSecond)
+                }
+            }
+            .minimumScaleFactor(0.8)
+            .contentShape(.rect)
         }
-        .minimumScaleFactor(0.8)
+        .buttonStyle(.plain)
+        .help("Xem chi tiết mạng")
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Mạng")
+        .accessibilityLabel("Mạng: \(model.network.link?.kind.label ?? "không có"), \(model.network.summary)")
     }
 
     private func rate(_ symbol: String, _ value: Double?) -> some View {
@@ -451,8 +465,10 @@ private struct HUDRow: View {
         HStack(spacing: 10) {
             Image(systemName: hud.symbol).frame(width: 20)
             Text(hud.label)
-            if hud.showsBar { LevelBar(level: hud.level, color: hud.color) } else { Spacer(minLength: 8) }
-            Text(Format.percent(hud.level)).monospacedDigit().frame(width: 38, alignment: .trailing)
+            if hud.showsBar { LevelBar(level: hud.level ?? 0, color: hud.color) } else { Spacer(minLength: 8) }
+            if let level = hud.level {
+                Text(Format.percent(level)).monospacedDigit().frame(width: 38, alignment: .trailing)
+            }
         }
         .font(.system(size: 12, weight: .semibold, design: .rounded))
         .foregroundStyle(hud.color)

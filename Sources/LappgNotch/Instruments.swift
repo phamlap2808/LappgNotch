@@ -26,7 +26,7 @@ enum Metric {
 struct HistoryBars: View {
     static let capacity = 24
     let values: [Double]
-    let metric: Metric
+    let color: (Double?) -> Color
 
     var body: some View {
         Canvas { context, size in
@@ -42,7 +42,7 @@ struct HistoryBars: View {
                 )
                 // Cột càng cũ càng mờ, mắt tự dồn về hiện tại.
                 let age = 0.3 + 0.7 * Double(index) / Double(Self.capacity - 1)
-                context.fill(bar, with: .color(value == nil ? .primary.opacity(0.14) : metric.color(for: value).opacity(age)))
+                context.fill(bar, with: .color(value == nil ? .primary.opacity(0.14) : color(value).opacity(age)))
             }
         }
         .accessibilityHidden(true)
@@ -74,7 +74,7 @@ struct MetricColumn: View {
             }
             .monospacedDigit()
             .lineLimit(1)
-            HistoryBars(values: history, metric: metric).frame(height: 26)
+            HistoryBars(values: history, color: metric.color(for:)).frame(height: 26)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
