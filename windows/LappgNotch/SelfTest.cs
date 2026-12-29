@@ -315,7 +315,16 @@ internal sealed class SelfTest(App app, string folder)
     {
         log.Add($"Wi-Fi: {WifiControl.IsOn?.ToString() ?? "máy không có"}; VPN: {string.Join(", ", VpnService.All())}");
         // Tạo một VPN giả để thử đọc danh sách và lỗi khi nối; máy chủ này không tồn tại.
-        Tool.Run("powershell.exe", ["-NoProfile", "-Command", "Add-VpnConnection -Name 'VPN thử á' -ServerAddress 'vpn.invalid' -TunnelType Ikev2"], 60);
+        // Windows có lúc từ chối tạo, nên hỏi lại chính nó để không đổ lỗi nhầm cho app.
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var (code, output) = await Task.Run(() => Tool.Run("powershell.exe", ["-NoProfile", "-Command",
+                "Add-VpnConnection -Name 'VPN thử á' -ServerAddress 'vpn.invalid' -TunnelType Ikev2 2>&1 | Out-String; 'co:' + @(Get-VpnConnection).Count"], 60));
+            log.Add($"tạo VPN giả lần {attempt}: mã {code?.ToString() ?? "quá giờ"}, {watch.Elapsed.TotalSeconds:F0} s, {output.ReplaceLineEndings(" ").Trim()}");
+            if (output.Contains("co:1")) break;
+            await Task.Delay(3000);
+        }
         var vpn = VpnService.All().Find(item => item.Name == "VPN thử á");
         Check("thấy VPN của Windows", vpn is { State: VpnState.Off }, $"{vpn}");
         if (vpn is not null)
